@@ -1,42 +1,31 @@
 
 package com.commerzo.app.ui.screens
 
+import android.content.Context
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.consume
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -49,17 +38,24 @@ private data class MergeSnapshot(
     val score: Int
 )
 
+private const val MERGE_PREFS = "commerzo_number_merge"
+private const val MERGE_BEST_KEY = "best_score"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NumberMergeScreen(
-    onBack: () -> Unit
-) {
-    var board by remember {
-        mutableStateOf(createMergeBoard())
+fun NumberMergeScreen(onBack: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+
+    var board by remember { mutableStateOf(createMergeBoard()) }
+    var score by remember { mutableIntStateOf(0) }
+
+    var bestScore by remember {
+        mutableIntStateOf(
+            context.getSharedPreferences(MERGE_PREFS, Context.MODE_PRIVATE)
+                .getInt(MERGE_BEST_KEY, 0)
+        )
     }
 
-    var score by remember { mutableIntStateOf(0) }
-    var bestScore by remember { mutableIntStateOf(0) }
     var previous by remember { mutableStateOf<MergeSnapshot?>(null) }
     var won by remember { mutableStateOf(false) }
     var continued by remember { mutableStateOf(false) }
@@ -78,15 +74,20 @@ fun NumberMergeScreen(
         if (gameOver || (won && !continued)) return
 
         val result = moveMergeBoard(board, direction)
-
         if (result.board == board) return
 
         previous = MergeSnapshot(board, score)
 
-        val spawned = spawnMergeTile(result.board)
-        board = spawned
+        board = spawnMergeTile(result.board)
         score += result.points
-        bestScore = maxOf(bestScore, score)
+
+        if (score > bestScore) {
+            bestScore = score
+            context.getSharedPreferences(
+                MERGE_PREFS,
+                Context.MODE_PRIVATE
+            ).edit().putInt(MERGE_BEST_KEY, bestScore).apply()
+        }
 
         if (!won && board.any { it == 2048 }) {
             won = true
@@ -99,10 +100,7 @@ fun NumberMergeScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        "Number Merge 2048",
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text("Number Merge 2048", fontWeight = FontWeight.Bold)
                 },
                 navigationIcon = {
                     TextButton(onClick = onBack) {
@@ -133,10 +131,7 @@ fun NumberMergeScreen(
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.labelMedium
                     )
-                    Text(
-                        "Combine matching numbers to reach the target tile.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    Text("Combine matching numbers to reach the target tile.")
                 }
             }
 
@@ -145,14 +140,14 @@ fun NumberMergeScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 MergeScoreCard(
-                    title = "SCORE",
-                    value = score.toString(),
-                    modifier = Modifier.weight(1f)
+                    "SCORE",
+                    score.toString(),
+                    Modifier.weight(1f)
                 )
                 MergeScoreCard(
-                    title = "BEST",
-                    value = bestScore.toString(),
-                    modifier = Modifier.weight(1f)
+                    "BEST",
+                    bestScore.toString(),
+                    Modifier.weight(1f)
                 )
             }
 
@@ -191,17 +186,11 @@ fun NumberMergeScreen(
                                 },
                                 onDragEnd = {
                                     if (abs(totalX) > abs(totalY)) {
-                                        if (totalX > 25f) {
-                                            move(MergeDirection.RIGHT)
-                                        } else if (totalX < -25f) {
-                                            move(MergeDirection.LEFT)
-                                        }
+                                        if (totalX > 25f) move(MergeDirection.RIGHT)
+                                        else if (totalX < -25f) move(MergeDirection.LEFT)
                                     } else {
-                                        if (totalY > 25f) {
-                                            move(MergeDirection.DOWN)
-                                        } else if (totalY < -25f) {
-                                            move(MergeDirection.UP)
-                                        }
+                                        if (totalY > 25f) move(MergeDirection.DOWN)
+                                        else if (totalY < -25f) move(MergeDirection.UP)
                                     }
                                 }
                             )
@@ -214,7 +203,6 @@ fun NumberMergeScreen(
                         ) {
                             repeat(4) { col ->
                                 val value = board[row * 4 + col]
-
                                 MergeTile(
                                     value = value,
                                     modifier = Modifier
@@ -229,8 +217,8 @@ fun NumberMergeScreen(
 
             if (won && !continued) {
                 MergeMessageCard(
-                    title = "2048 REACHED! 🏆",
-                    subtitle = "Excellent! You reached the target tile."
+                    "2048 REACHED! 🏆",
+                    "Excellent! You reached the target tile."
                 )
                 Button(
                     onClick = { continued = true },
@@ -240,8 +228,8 @@ fun NumberMergeScreen(
                 }
             } else if (gameOver) {
                 MergeMessageCard(
-                    title = "GAME OVER",
-                    subtitle = "No more moves available. Final score: $score"
+                    "GAME OVER",
+                    "No more moves available. Final score: $score"
                 )
                 Button(
                     onClick = { restart() },
@@ -263,7 +251,7 @@ fun NumberMergeScreen(
                             previous = null
                             won = board.any { tile -> tile == 2048 }
                             continued = won
-                            gameOver = false
+                            gameOver = !hasMergeMoves(board)
                         }
                     },
                     enabled = previous != null,
@@ -323,27 +311,47 @@ private fun MergeTile(
     value: Int,
     modifier: Modifier = Modifier
 ) {
-    val color = mergeTileColor(value)
-
     Box(
         modifier = modifier
             .padding(2.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(color)
+            .background(mergeTileColor(value))
             .animateContentSize(),
         contentAlignment = Alignment.Center
     ) {
-        if (value != 0) {
-            Text(
-                value.toString(),
-                color = if (value <= 4) Color(0xFF665C53) else Color.White,
-                fontWeight = FontWeight.ExtraBold,
-                style = when {
-                    value >= 1024 -> MaterialTheme.typography.titleMedium
-                    value >= 128 -> MaterialTheme.typography.titleLarge
-                    else -> MaterialTheme.typography.headlineSmall
-                }
-            )
+        AnimatedContent(
+            targetState = value,
+            transitionSpec = {
+                (scaleIn(
+                    initialScale = 0.65f,
+                    animationSpec = tween(170)
+                ) + fadeIn(tween(170))) togetherWith
+                    (scaleOut(
+                        targetScale = 0.75f,
+                        animationSpec = tween(120)
+                    ) + fadeOut(tween(120)))
+            },
+            label = "merge_tile_animation"
+        ) { animatedValue ->
+            if (animatedValue != 0) {
+                Text(
+                    animatedValue.toString(),
+                    color = if (animatedValue <= 4)
+                        Color(0xFF665C53)
+                    else Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    style = when {
+                        animatedValue >= 1024 ->
+                            MaterialTheme.typography.titleMedium
+                        animatedValue >= 128 ->
+                            MaterialTheme.typography.titleLarge
+                        else ->
+                            MaterialTheme.typography.headlineSmall
+                    }
+                )
+            } else {
+                Spacer(Modifier.size(1.dp))
+            }
         }
     }
 }
