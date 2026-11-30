@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -47,8 +46,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -67,9 +68,7 @@ private val memorySymbols = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MemoryMatchScreen(
-    onBack: () -> Unit
-) {
+fun MemoryMatchScreen(onBack: () -> Unit) {
     var difficulty by remember {
         mutableStateOf(MemoryDifficulty.BEGINNER)
     }
@@ -78,13 +77,8 @@ fun MemoryMatchScreen(
         mutableStateOf(createMemoryDeck(MemoryDifficulty.BEGINNER))
     }
 
-    val flipped = remember {
-        mutableStateListOf<Int>()
-    }
-
-    val matched = remember {
-        mutableStateListOf<Int>()
-    }
+    val flipped = remember { mutableStateListOf<Int>() }
+    val matched = remember { mutableStateListOf<Int>() }
 
     var moves by remember { mutableIntStateOf(0) }
     var seconds by remember { mutableIntStateOf(0) }
@@ -93,13 +87,15 @@ fun MemoryMatchScreen(
     var completed by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
+    var mismatchJob by remember { mutableStateOf<Job?>(null) }
 
     val totalPairs = difficulty.rows * difficulty.columns / 2
     val matchCount = matched.size / 2
 
-    fun restartGame(
-        newDifficulty: MemoryDifficulty = difficulty
-    ) {
+    fun restartGame(newDifficulty: MemoryDifficulty = difficulty) {
+        mismatchJob?.cancel()
+        mismatchJob = null
+
         difficulty = newDifficulty
         deck = createMemoryDeck(newDifficulty)
         flipped.clear()
@@ -117,16 +113,14 @@ fun MemoryMatchScreen(
             completed ||
             checking ||
             index in matched ||
-            index in flipped
+            index in flipped ||
+            flipped.size >= 2
         ) return
-
-        if (flipped.size == 2) return
 
         flipped.add(index)
 
         if (flipped.size == 2) {
             moves++
-            checking = true
 
             val first = flipped[0]
             val second = flipped[1]
@@ -135,16 +129,20 @@ fun MemoryMatchScreen(
                 matched.add(first)
                 matched.add(second)
                 flipped.clear()
-                checking = false
 
                 if (matched.size == deck.size) {
                     completed = true
                 }
             } else {
-                scope.launch {
+                checking = true
+
+                mismatchJob?.cancel()
+                mismatchJob = scope.launch {
                     delay(850)
+
                     flipped.clear()
                     checking = false
+                    mismatchJob = null
                 }
             }
         }
@@ -161,10 +159,7 @@ fun MemoryMatchScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        "Memory Match",
-                        fontWeight = FontWeight.Bold
-                    )
+                    Text("Memory Match", fontWeight = FontWeight.Bold)
                 },
                 navigationIcon = {
                     TextButton(onClick = onBack) {
@@ -174,7 +169,7 @@ fun MemoryMatchScreen(
                 actions = {
                     TextButton(
                         onClick = { paused = !paused },
-                        enabled = !completed
+                        enabled = !completed && !checking
                     ) {
                         Text(if (paused) "Resume" else "Pause")
                     }
@@ -207,12 +202,10 @@ fun MemoryMatchScreen(
                         fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.labelMedium
                     )
-
                     Text(
                         "Find all matching pairs.",
                         fontWeight = FontWeight.SemiBold
                     )
-
                     Text(
                         "Remember the symbols and match them with fewer moves.",
                         style = MaterialTheme.typography.bodySmall
@@ -227,9 +220,7 @@ fun MemoryMatchScreen(
                 MemoryDifficulty.entries.forEach { level ->
                     FilterChip(
                         selected = difficulty == level,
-                        onClick = {
-                            restartGame(level)
-                        },
+                        onClick = { restartGame(level) },
                         enabled = !checking,
                         label = {
                             Text(
@@ -249,21 +240,9 @@ fun MemoryMatchScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                MemoryStat(
-                    "PAIRS",
-                    "$matchCount/$totalPairs",
-                    Modifier.weight(1f)
-                )
-                MemoryStat(
-                    "MOVES",
-                    moves.toString(),
-                    Modifier.weight(1f)
-                )
-                MemoryStat(
-                    "TIME",
-                    formatMemoryTime(seconds),
-                    Modifier.weight(1f)
-                )
+                MemoryStat("PAIRS", "$matchCount/$totalPairs", Modifier.weight(1f))
+                MemoryStat("MOVES", moves.toString(), Modifier.weight(1f))
+                MemoryStat("TIME", formatMemoryTime(seconds), Modifier.weight(1f))
             }
 
             Box(
@@ -291,7 +270,6 @@ fun MemoryMatchScreen(
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold
                             )
-
                             Button(onClick = { paused = false }) {
                                 Text("Resume Game")
                             }
@@ -319,9 +297,7 @@ fun MemoryMatchScreen(
                                 faceUp = isFaceUp,
                                 matched = index in matched,
                                 enabled = !checking && !paused && !completed,
-                                onClick = {
-                                    flipCard(index)
-                                }
+                                onClick = { flipCard(index) }
                             )
                         }
                     }
@@ -347,12 +323,8 @@ fun MemoryMatchScreen(
                             fontWeight = FontWeight.ExtraBold,
                             style = MaterialTheme.typography.titleLarge
                         )
-
                         Text("All $totalPairs pairs found!")
-
-                        Text(
-                            "$moves moves • ${formatMemoryTime(seconds)}"
-                        )
+                        Text("$moves moves • ${formatMemoryTime(seconds)}")
                     }
                 }
 
@@ -370,7 +342,7 @@ fun MemoryMatchScreen(
                     OutlinedButton(
                         onClick = { restartGame() },
                         modifier = Modifier.weight(1f),
-                        enabled = !checking
+                        enabled = true
                     ) {
                         Text("Restart")
                     }
@@ -398,7 +370,7 @@ private fun MemoryCard(
 ) {
     val rotation by animateFloatAsState(
         targetValue = if (faceUp) 180f else 0f,
-        animationSpec = tween(durationMillis = 260),
+        animationSpec = tween(durationMillis = 320),
         label = "memoryCardFlip"
     )
 
@@ -413,6 +385,10 @@ private fun MemoryCard(
             .fillMaxWidth()
             .aspectRatio(0.92f)
             .animateContentSize()
+            .graphicsLayer {
+                rotationY = rotation
+                cameraDistance = 12f * density
+            }
             .clickable(
                 enabled = enabled && !faceUp,
                 onClick = onClick
@@ -426,28 +402,38 @@ private fun MemoryCard(
         )
     ) {
         Box(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(background),
             contentAlignment = Alignment.Center
         ) {
-            AnimatedContent(
-                targetState = faceUp,
-                transitionSpec = {
-                    fadeIn(tween(130)) togetherWith fadeOut(tween(130))
+            // Keep the symbol from appearing mirrored on the back side.
+            Box(
+                modifier = Modifier.graphicsLayer {
+                    rotationY = if (rotation > 90f) 180f else 0f
                 },
-                label = "memoryCardContent"
-            ) { revealed ->
-                if (revealed) {
-                    Text(
-                        symbol,
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-                } else {
-                    Text(
-                        "✦",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.ExtraBold,
-                        style = MaterialTheme.typography.headlineMedium
-                    )
+                contentAlignment = Alignment.Center
+            ) {
+                AnimatedContent(
+                    targetState = faceUp,
+                    transitionSpec = {
+                        fadeIn(tween(130)) togetherWith fadeOut(tween(130))
+                    },
+                    label = "memoryCardContent"
+                ) { revealed ->
+                    if (revealed) {
+                        Text(
+                            symbol,
+                            style = MaterialTheme.typography.headlineMedium
+                        )
+                    } else {
+                        Text(
+                            "✦",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.headlineMedium
+                        )
+                    }
                 }
             }
         }
@@ -469,10 +455,7 @@ private fun MemoryStat(
             modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.labelSmall
-            )
+            Text(title, style = MaterialTheme.typography.labelSmall)
             Text(
                 value,
                 fontWeight = FontWeight.ExtraBold,
