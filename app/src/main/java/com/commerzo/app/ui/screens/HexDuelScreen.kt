@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,6 +56,7 @@ fun HexDuelScreen(onBack: () -> Unit) {
     var board by remember {
         mutableStateOf(List(25) { 0 })
     }
+
     var turn by remember { mutableIntStateOf(1) }
     var winner by remember { mutableIntStateOf(0) }
     var redWins by remember { mutableIntStateOf(0) }
@@ -61,15 +64,21 @@ fun HexDuelScreen(onBack: () -> Unit) {
     var draws by remember { mutableIntStateOf(0) }
     var thinking by remember { mutableStateOf(false) }
 
-    fun reset() {
-        board = List(size * size) { 0 }
+    // Explicit size parameter prevents reset from using the previous board size.
+    fun reset(newSize: Int = size) {
+        size = newSize
+        board = List(newSize * newSize) { 0 }
         turn = 1
         winner = 0
         thinking = false
     }
 
     fun place(index: Int, player: Int) {
-        if (winner != 0 || board[index] != 0) return
+        if (
+            winner != 0 ||
+            index !in board.indices ||
+            board[index] != 0
+        ) return
 
         val updated = board.toMutableList()
         updated[index] = player
@@ -82,15 +91,19 @@ fun HexDuelScreen(onBack: () -> Unit) {
                 winner = player
                 if (player == 1) redWins++ else blueWins++
             }
+
             updated.none { it == 0 } -> {
                 winner = 3
                 draws++
             }
-            else -> turn = if (player == 1) 2 else 1
+
+            else -> {
+                turn = if (player == 1) 2 else 1
+            }
         }
     }
 
-    LaunchedEffect(board, turn, mode, winner, difficulty) {
+    LaunchedEffect(board, turn, mode, winner, difficulty, size) {
         if (
             mode == HexMode.COMPUTER &&
             turn == 2 &&
@@ -101,7 +114,12 @@ fun HexDuelScreen(onBack: () -> Unit) {
 
             val move = chooseHexMove(board, size, difficulty)
 
-            if (move != null && board[move] == 0 && winner == 0) {
+            if (
+                move != null &&
+                move in board.indices &&
+                board[move] == 0 &&
+                winner == 0
+            ) {
                 place(move, 2)
             }
 
@@ -127,6 +145,7 @@ fun HexDuelScreen(onBack: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -149,9 +168,7 @@ fun HexDuelScreen(onBack: () -> Unit) {
                         "Red: Left → Right  |  Blue: Top → Bottom",
                         fontWeight = FontWeight.SemiBold
                     )
-                    Text(
-                        "Place stones strategically. No dice, no luck."
-                    )
+                    Text("Place stones strategically. No dice, no luck.")
                 }
             }
 
@@ -163,8 +180,9 @@ fun HexDuelScreen(onBack: () -> Unit) {
                     FilterChip(
                         selected = size == boardSize,
                         onClick = {
-                            size = boardSize
-                            reset()
+                            if (size != boardSize) {
+                                reset(boardSize)
+                            }
                         },
                         label = { Text("${boardSize}×${boardSize}") }
                     )
@@ -178,16 +196,21 @@ fun HexDuelScreen(onBack: () -> Unit) {
                 FilterChip(
                     selected = mode == HexMode.COMPUTER,
                     onClick = {
-                        mode = HexMode.COMPUTER
-                        reset()
+                        if (mode != HexMode.COMPUTER) {
+                            mode = HexMode.COMPUTER
+                            reset()
+                        }
                     },
                     label = { Text("Vs Computer") }
                 )
+
                 FilterChip(
                     selected = mode == HexMode.LOCAL,
                     onClick = {
-                        mode = HexMode.LOCAL
-                        reset()
+                        if (mode != HexMode.LOCAL) {
+                            mode = HexMode.LOCAL
+                            reset()
+                        }
                     },
                     label = { Text("2 Players") }
                 )
@@ -202,8 +225,10 @@ fun HexDuelScreen(onBack: () -> Unit) {
                         FilterChip(
                             selected = difficulty == level,
                             onClick = {
-                                difficulty = level
-                                reset()
+                                if (difficulty != level) {
+                                    difficulty = level
+                                    reset()
+                                }
                             },
                             label = {
                                 Text(
@@ -236,10 +261,7 @@ fun HexDuelScreen(onBack: () -> Unit) {
                         },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = when (turn) {
-                            1 -> hexRed
-                            else -> hexBlue
-                        }
+                        color = if (turn == 1) hexRed else hexBlue
                     )
 
                     Spacer(Modifier.height(8.dp))
@@ -255,7 +277,7 @@ fun HexDuelScreen(onBack: () -> Unit) {
                             ) {
                                 repeat(size) { columnIndex ->
                                     val index = rowIndex * size + columnIndex
-                                    val stone = board[index]
+                                    val stone = board.getOrElse(index) { 0 }
 
                                     Surface(
                                         modifier = Modifier
@@ -265,8 +287,10 @@ fun HexDuelScreen(onBack: () -> Unit) {
                                                 enabled = stone == 0 &&
                                                     winner == 0 &&
                                                     !thinking &&
-                                                    !(mode == HexMode.COMPUTER &&
-                                                        turn == 2)
+                                                    !(
+                                                        mode == HexMode.COMPUTER &&
+                                                            turn == 2
+                                                        )
                                             ) {
                                                 place(index, turn)
                                             },
@@ -299,6 +323,7 @@ fun HexDuelScreen(onBack: () -> Unit) {
                     }
 
                     Spacer(Modifier.height(8.dp))
+
                     Text(
                         "Red connects left-to-right",
                         color = hexRed,
@@ -343,8 +368,6 @@ fun HexDuelScreen(onBack: () -> Unit) {
                     fontWeight = FontWeight.SemiBold
                 )
             }
-
-            Spacer(Modifier.weight(1f))
 
             TextButton(onClick = { reset() }) {
                 Text("Restart Match")
@@ -525,7 +548,8 @@ private fun hexPathCost(
         }
 
         for (next in hexNeighbours(current, size)) {
-            if (board[next] == if (player == 1) 2 else 1) continue
+            val opponent = if (player == 1) 2 else 1
+            if (board[next] == opponent) continue
 
             val stepCost = if (board[next] == player) 0 else 1
             val newDistance = distance + stepCost
