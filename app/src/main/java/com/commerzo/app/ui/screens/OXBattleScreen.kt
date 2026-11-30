@@ -235,6 +235,10 @@ fun OXBattleScreen(
                     onClick = {
                         mode = GameSessionMode.PLAYER_VS_COMPUTER
                         resetGame()
+                        resetGame()
+playerWins = 0
+computerWins = 0
+draws = 0
                     },
                     label = { Text("Vs Computer") }
                 )
@@ -244,6 +248,10 @@ fun OXBattleScreen(
                     onClick = {
                         mode = GameSessionMode.LOCAL_TWO_PLAYER
                         resetGame()
+                        resetGame()
+playerWins = 0
+computerWins = 0
+draws = 0
                     },
                     label = { Text("2 Players") }
                 )
