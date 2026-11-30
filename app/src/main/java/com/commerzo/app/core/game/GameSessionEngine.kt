@@ -63,8 +63,10 @@ class GameSessionEngine {
         sessionOptions: GameSessionOptions = GameSessionOptions()
     ) {
         require(questionCount >= 0)
-        require(sessionOptions.countdownSeconds == null ||
-                sessionOptions.countdownSeconds > 0)
+        require(
+            sessionOptions.countdownSeconds == null ||
+                sessionOptions.countdownSeconds > 0
+        )
         require(sessionOptions.autoNextDelayMillis >= 0L)
 
         options = sessionOptions
@@ -80,7 +82,7 @@ class GameSessionEngine {
             ?.times(1000L)
 
         phase = if (questionCount == 0) {
-            GamePhase.RUNNING
+            GamePhase.COMPLETED
         } else {
             GamePhase.RUNNING
         }
