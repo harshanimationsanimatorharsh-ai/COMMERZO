@@ -233,8 +233,7 @@ fun OXBattleScreen(
                 FilterChip(
                     selected = mode == GameSessionMode.PLAYER_VS_COMPUTER,
                     onClick = {
-                        mode = GameSessionMode.PLAYER_VS_COMPUTER
-                        resetGame()
+                        mode = GameSessionMode.PLAYER_VS_COMPUTER                    
                         resetGame()
 playerWins = 0
 computerWins = 0
@@ -247,7 +246,7 @@ draws = 0
                     selected = mode == GameSessionMode.LOCAL_TWO_PLAYER,
                     onClick = {
                         mode = GameSessionMode.LOCAL_TWO_PLAYER
-                        resetGame()
+                    
                         resetGame()
 playerWins = 0
 computerWins = 0
