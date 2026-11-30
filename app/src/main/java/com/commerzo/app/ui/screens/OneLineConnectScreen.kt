@@ -2,7 +2,6 @@
 package com.commerzo.app.ui.screens
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -77,6 +75,7 @@ fun OneLineConnectScreen(
     }
 
     val totalDots = boardSize * boardSize
+
     val solutionPath = remember(boardSize) {
         createSnakePath(boardSize)
     }
@@ -140,7 +139,7 @@ fun OneLineConnectScreen(
                     )
 
                     Text(
-                        "Don't lift your finger or visit a dot twice.",
+                        "You can lift your finger and continue from the last dot.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -160,11 +159,11 @@ fun OneLineConnectScreen(
                     FilterChip(
                         selected = boardSize == level,
                         onClick = {
-                            boardSize = level
+                            if (boardSize != level) {
+                                boardSize = level
+                            }
                         },
-                        label = {
-                            Text("${level}×${level}")
-                        },
+                        label = { Text("${level}×${level}") },
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
                 }
@@ -219,15 +218,30 @@ fun OneLineConnectScreen(
                                             boardSize
                                         )
 
-                                        if (node == startNode) {
-                                            path.clear()
-                                            path.add(startNode)
-                                            isDrawing = true
-                                            attempts++
-                                            message = "Keep connecting adjacent dots."
+                                        if (path.isEmpty()) {
+                                            if (node == startNode) {
+                                                path.add(startNode)
+                                                isDrawing = true
+                                                attempts++
+                                                message =
+                                                    "Keep connecting adjacent dots."
+                                            } else {
+                                                isDrawing = false
+                                                message =
+                                                    "Start from the green dot."
+                                            }
                                         } else {
-                                            isDrawing = false
-                                            message = "Start from the green dot."
+                                            val lastNode = path.last()
+
+                                            if (node == lastNode) {
+                                                isDrawing = true
+                                                message =
+                                                    "Continue from your last dot."
+                                            } else {
+                                                isDrawing = false
+                                                message =
+                                                    "Continue from the blue endpoint."
+                                            }
                                         }
                                     }
                                 },
@@ -267,7 +281,7 @@ fun OneLineConnectScreen(
                                                         isCompleted = true
                                                         isDrawing = false
                                                         message =
-                                                            "Puzzle completed! Excellent! 🎉"
+                                                            "Puzzle completed! 🎉"
                                                     } else {
                                                         message =
                                                             "Good! Keep going."
@@ -284,7 +298,7 @@ fun OneLineConnectScreen(
 
                                     if (!isCompleted && path.isNotEmpty()) {
                                         message =
-                                            "Continue from your last connected dot, or reset."
+                                            "Continue by touching the last blue dot."
                                     }
                                 },
                                 onDragCancel = {
@@ -293,7 +307,8 @@ fun OneLineConnectScreen(
                             )
                         }
                 ) {
-                    val spacing = size.minDimension / (boardSize + 1).toFloat()
+                    val spacing =
+                        size.minDimension / (boardSize + 1).toFloat()
                     val margin = spacing
 
                     fun positionOf(index: Int): Offset {
@@ -306,7 +321,6 @@ fun OneLineConnectScreen(
                         )
                     }
 
-                    // Draw connected path.
                     for (index in 0 until path.size - 1) {
                         drawLine(
                             color = oneLinePathColor,
@@ -317,7 +331,6 @@ fun OneLineConnectScreen(
                         )
                     }
 
-                    // Draw all dots.
                     for (index in 0 until totalDots) {
                         val center = positionOf(index)
 
@@ -385,18 +398,14 @@ fun OneLineConnectScreen(
                 }
 
                 Button(
-                    onClick = {
-                        resetGame()
-                    },
+                    onClick = { resetGame() },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Play Again")
                 }
             } else {
                 OutlinedButton(
-                    onClick = {
-                        resetGame()
-                    },
+                    onClick = { resetGame() },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Reset Puzzle")
