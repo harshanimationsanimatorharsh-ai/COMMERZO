@@ -13,7 +13,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.commerzo.app.core.game.GamePhase
 import com.commerzo.app.core.game.GameSessionEngine
-import com.commerzo.app.core.game.GameSessionOptions
+import com.commerzo.app.data.model.GameSessionOptions
 import com.commerzo.app.core.game.GameSessionResultCard
 import com.commerzo.app.core.game.GameSessionTicker
 import com.commerzo.app.core.game.GameSessionTimer
