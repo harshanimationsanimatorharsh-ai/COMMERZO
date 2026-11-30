@@ -39,22 +39,20 @@ import kotlinx.coroutines.delay
 import kotlin.random.Random
 
 private enum class LudoMode {
-    COMPUTER,
-    LOCAL
+    COMPUTER, LOCAL
 }
 
 private enum class LudoPlayer {
-    RED,
-    BLUE
+    RED, BLUE
 }
 
-private val ludoTrack = listOf(
-    0 to 0, 0 to 1, 0 to 2, 0 to 3, 0 to 4, 0 to 5, 0 to 6,
-    1 to 6, 2 to 6, 3 to 6, 4 to 6, 5 to 6,
-    6 to 6, 6 to 5, 6 to 4, 6 to 3, 6 to 2, 6 to 1,
-    5 to 0, 4 to 0, 3 to 0, 2 to 0, 1 to 0,
-    6 to 0
-)
+// Continuous clockwise perimeter track: 24 connected cells.
+private val ludoTrack = buildList {
+    for (col in 0..6) add(0 to col)
+    for (row in 1..6) add(row to 6)
+    for (col in 5 downTo 0) add(6 to col)
+    for (row in 5 downTo 1) add(row to 0)
+}
 
 private val ludoSafeSquares = setOf(0, 6, 12, 18)
 
@@ -106,16 +104,15 @@ fun LudoStrategyScreen(
     fun finishMove(tokenIndex: Int) {
         if (winner != null || pendingRoll == 0) return
 
-        val tokens = if (turn == LudoPlayer.RED) redTokens else blueTokens
-        val current = tokens[tokenIndex]
-        val next = ludoNextPosition(current, pendingRoll)
+        val currentTokens =
+            if (turn == LudoPlayer.RED) redTokens else blueTokens
 
-        if (next == null) {
-            message = "That token cannot move with this dice."
-            return
-        }
+        if (tokenIndex !in currentTokens.indices) return
 
-        val updated = tokens.toMutableList()
+        val current = currentTokens[tokenIndex]
+        val next = ludoNextPosition(current, pendingRoll) ?: return
+
+        val updated = currentTokens.toMutableList()
         updated[tokenIndex] = next
 
         if (turn == LudoPlayer.RED) {
@@ -129,21 +126,25 @@ fun LudoStrategyScreen(
         if (next in 0..23 && next !in ludoSafeSquares) {
             if (turn == LudoPlayer.RED) {
                 val opponent = blueTokens.toMutableList()
+
                 for (i in opponent.indices) {
                     if (opponent[i] == next) {
                         opponent[i] = -1
                         captured = true
                     }
                 }
+
                 blueTokens = opponent
             } else {
                 val opponent = redTokens.toMutableList()
+
                 for (i in opponent.indices) {
                     if (opponent[i] == next) {
                         opponent[i] = -1
                         captured = true
                     }
                 }
+
                 redTokens = opponent
             }
         }
@@ -151,15 +152,11 @@ fun LudoStrategyScreen(
         moves++
         pendingRoll = 0
 
-        val finished = updated.count { it == 24 }
+        val finishedCount = updated.count { it == 24 }
 
-        if (finished == 2) {
+        if (finishedCount == 2) {
             winner = turn
-            message = if (turn == LudoPlayer.RED) {
-                "Red wins the match! 🏆"
-            } else {
-                "Blue wins the match! 🏆"
-            }
+            message = "${turn.name} wins the match! 🏆"
             return
         }
 
@@ -174,19 +171,26 @@ fun LudoStrategyScreen(
         }
 
         message = when {
-            captured -> "Token captured! You get another turn."
-            dice == 6 -> "Six! Roll again."
-            else -> "${turn.name.lowercase().replaceFirstChar { it.uppercase() }}'s turn."
+            captured -> "${turn.name}: Token captured! Extra turn."
+            dice == 6 -> "${turn.name}: Six! Roll again."
+            else -> "${turn.name}'s turn."
         }
     }
 
     fun rollDice() {
-        if (winner != null || pendingRoll != 0 || computerThinking) return
+        if (
+            winner != null ||
+            pendingRoll != 0 ||
+            computerThinking ||
+            (mode == LudoMode.COMPUTER && turn == LudoPlayer.BLUE)
+        ) return
 
         dice = Random.nextInt(1, 7)
         pendingRoll = dice
 
-        val tokens = if (turn == LudoPlayer.RED) redTokens else blueTokens
+        val tokens =
+            if (turn == LudoPlayer.RED) redTokens else blueTokens
+
         val legal = tokens.indices.filter {
             ludoNextPosition(tokens[it], dice) != null
         }
@@ -208,6 +212,8 @@ fun LudoStrategyScreen(
         }
     }
 
+    // The AI completes its move synchronously after the roll.
+    // No suspension occurs between setting pendingRoll and finishing the move.
     LaunchedEffect(turn, mode, winner, pendingRoll) {
         if (
             mode == LudoMode.COMPUTER &&
@@ -216,44 +222,69 @@ fun LudoStrategyScreen(
             pendingRoll == 0
         ) {
             computerThinking = true
+            message = "Computer is thinking..."
+
             delay(800)
 
-            dice = Random.nextInt(1, 7)
-            pendingRoll = dice
+            val computerDice = Random.nextInt(1, 7)
+            dice = computerDice
+            pendingRoll = computerDice
 
             val legal = blueTokens.indices.filter {
-                ludoNextPosition(blueTokens[it], dice) != null
+                ludoNextPosition(blueTokens[it], computerDice) != null
             }
 
             if (legal.isEmpty()) {
                 pendingRoll = 0
 
-                if (dice != 6) {
+                if (computerDice != 6) {
                     turn = LudoPlayer.RED
                 }
 
-                message = "Computer rolled $dice. No valid move."
-                computerThinking = false
+                message = "Computer rolled $computerDice. No valid move."
             } else {
                 val chosen = legal.maxByOrNull { index ->
-                    val next = ludoNextPosition(blueTokens[index], dice) ?: -1
+                    val next = ludoNextPosition(
+                        blueTokens[index],
+                        computerDice
+                    ) ?: -1
+
                     var score = next
 
                     if (next == 24) score += 100
-                    if (next in redTokens && next !in ludoSafeSquares) score += 50
-                    if (dice == 6 && blueTokens[index] == -1) score += 20
+                    if (
+                        next in redTokens &&
+                        next !in ludoSafeSquares
+                    ) score += 50
+                    if (
+                        computerDice == 6 &&
+                        blueTokens[index] == -1
+                    ) score += 20
+                    if (next in ludoSafeSquares) score += 5
 
                     score
                 } ?: legal.first()
 
                 delay(650)
-                computerThinking = false
-                finishMove(chosen)
+
+                // Re-check the current state before moving.
+                if (
+                    winner == null &&
+                    mode == LudoMode.COMPUTER &&
+                    turn == LudoPlayer.BLUE &&
+                    pendingRoll == computerDice
+                ) {
+                    finishMove(chosen)
+                }
             }
+
+            computerThinking = false
         }
     }
 
-    val activeTokens = if (turn == LudoPlayer.RED) redTokens else blueTokens
+    val activeTokens =
+        if (turn == LudoPlayer.RED) redTokens else blueTokens
+
     val legalTokens = if (pendingRoll > 0) {
         activeTokens.indices.filter {
             ludoNextPosition(activeTokens[it], pendingRoll) != null
@@ -296,21 +327,30 @@ fun LudoStrategyScreen(
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
                     )
-                    Text("Plan your moves, capture tokens and reach home.")
+                    Text(
+                        "Plan moves, capture tokens and reach home."
+                    )
                 }
             }
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = mode == LudoMode.COMPUTER,
-                    onClick = { resetGame(LudoMode.COMPUTER) },
+                    onClick = {
+                        if (mode != LudoMode.COMPUTER) {
+                            resetGame(LudoMode.COMPUTER)
+                        }
+                    },
                     label = { Text("Vs Computer") }
                 )
+
                 FilterChip(
                     selected = mode == LudoMode.LOCAL,
-                    onClick = { resetGame(LudoMode.LOCAL) },
+                    onClick = {
+                        if (mode != LudoMode.LOCAL) {
+                            resetGame(LudoMode.LOCAL)
+                        }
+                    },
                     label = { Text("Local 2 Player") }
                 )
             }
@@ -331,7 +371,8 @@ fun LudoStrategyScreen(
                 currentPlayer = turn,
                 onTokenClick = { index ->
                     if (
-                        !(mode == LudoMode.COMPUTER && turn == LudoPlayer.BLUE)
+                        !(mode == LudoMode.COMPUTER &&
+                            turn == LudoPlayer.BLUE)
                     ) {
                         finishMove(index)
                     }
@@ -355,10 +396,7 @@ fun LudoStrategyScreen(
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.ExtraBold
                     )
-                    Text(
-                        message,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    Text(message)
                 }
             }
 
@@ -387,7 +425,8 @@ fun LudoStrategyScreen(
                     enabled = winner == null &&
                         pendingRoll == 0 &&
                         !computerThinking &&
-                        !(mode == LudoMode.COMPUTER && turn == LudoPlayer.BLUE),
+                        !(mode == LudoMode.COMPUTER &&
+                            turn == LudoPlayer.BLUE),
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(if (computerThinking) "Thinking..." else "Roll Dice")
@@ -467,16 +506,16 @@ private fun LudoBoard(
                             redIndex >= 0 -> {
                                 Text(
                                     "🔴",
-                                    modifier = Modifier.clickable {
+                                    modifier = Modifier.clickable(
+                                        enabled = currentPlayer == LudoPlayer.RED &&
+                                            redIndex in legalTokens
+                                    ) {
                                         onTokenClick(redIndex)
                                     }
                                 )
                             }
 
-                            blueIndex >= 0 -> {
-                                Text("🔵")
-                            }
-
+                            blueIndex >= 0 -> Text("🔵")
                             trackIndex == 0 -> Text("R", color = redColor)
                             trackIndex == 12 -> Text("B", color = blueColor)
                             row == 3 && col == 3 -> Text("🏁")
@@ -500,7 +539,7 @@ private fun LudoBoard(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        redTokens.forEachIndexed { index, position ->
+        redTokens.forEachIndexed { index, _ ->
             OutlinedButton(
                 onClick = { onTokenClick(index) },
                 enabled = currentPlayer == LudoPlayer.RED &&
@@ -516,7 +555,7 @@ private fun LudoBoard(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        blueTokens.forEachIndexed { index, position ->
+        blueTokens.forEachIndexed { index, _ ->
             OutlinedButton(
                 onClick = { onTokenClick(index) },
                 enabled = currentPlayer == LudoPlayer.BLUE &&
