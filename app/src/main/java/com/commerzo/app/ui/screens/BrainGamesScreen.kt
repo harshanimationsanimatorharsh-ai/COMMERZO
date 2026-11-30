@@ -1,25 +1,9 @@
 
 package com.commerzo.app.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,35 +12,99 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
-private const val MEMORY_ROUNDS = 10
+private enum class BrainDifficulty(
+    val label: String,
+    val startLength: Int,
+    val memorizeTime: Long,
+    val answerTime: Int
+) {
+    EASY("Easy", 3, 3500L, 25),
+    MEDIUM("Medium", 4, 2500L, 20),
+    HARD("Hard", 6, 1800L, 15)
+}
+
+private const val BRAIN_ROUNDS = 10
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BrainGamesScreen(onBack: () -> Unit) {
+    var difficulty by remember { mutableStateOf(BrainDifficulty.EASY) }
+
     var round by remember { mutableIntStateOf(1) }
     var score by remember { mutableIntStateOf(0) }
-    var sequence by remember { mutableStateOf(generateMemorySequence(3)) }
+    var wrong by remember { mutableIntStateOf(0) }
+    var skipped by remember { mutableIntStateOf(0) }
+
+    var sequence by remember { mutableStateOf("") }
     var entered by remember { mutableStateOf("") }
-    var showing by remember { mutableStateOf(true) }
+
+    var started by remember { mutableStateOf(false) }
+    var showing by remember { mutableStateOf(false) }
     var answered by remember { mutableStateOf(false) }
+    var paused by remember { mutableStateOf(false) }
     var finished by remember { mutableStateOf(false) }
+
+    var secondsLeft by remember { mutableIntStateOf(20) }
+    var elapsedSeconds by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("") }
 
-    LaunchedEffect(round, sequence) {
-        showing = true
-        delay(2500)
-        showing = false
-    }
+    fun startRound() {
+        sequence = buildString {
+            val length = (difficulty.startLength + (round - 1) / 2)
+                .coerceAtMost(9)
+            repeat(length) {
+                append(Random.nextInt(0, 10))
+            }
+        }
 
-    fun restart() {
-        round = 1
-        score = 0
-        sequence = generateMemorySequence(3)
         entered = ""
         showing = true
         answered = false
-        finished = false
+        paused = false
+        secondsLeft = difficulty.answerTime
         message = ""
+    }
+
+    fun restartGame() {
+        round = 1
+        score = 0
+        wrong = 0
+        skipped = 0
+        elapsedSeconds = 0
+        started = true
+        finished = false
+        startRound()
+    }
+
+    LaunchedEffect(round, showing, started, paused, finished) {
+        if (started && showing && !paused && !finished) {
+            delay(difficulty.memorizeTime)
+            showing = false
+        }
+    }
+
+    LaunchedEffect(round, showing, paused, answered, finished, started) {
+        if (!started || showing || paused || answered || finished) {
+            return@LaunchedEffect
+        }
+
+        while (secondsLeft > 0 && !paused && !answered && !finished) {
+            delay(1000)
+            secondsLeft--
+        }
+
+        if (secondsLeft == 0 && !answered && !paused && !finished) {
+            skipped++
+            answered = true
+            message = "Time up! Correct sequence: $sequence"
+        }
+    }
+
+    LaunchedEffect(started, paused, finished) {
+        while (started && !paused && !finished) {
+            delay(1000)
+            elapsedSeconds++
+        }
     }
 
     Scaffold(
@@ -69,6 +117,13 @@ fun BrainGamesScreen(onBack: () -> Unit) {
                     TextButton(onClick = onBack) {
                         Text("Back")
                     }
+                },
+                actions = {
+                    if (started && !finished) {
+                        TextButton(onClick = { paused = !paused }) {
+                            Text(if (paused) "Resume" else "Pause")
+                        }
+                    }
                 }
             )
         }
@@ -79,37 +134,145 @@ fun BrainGamesScreen(onBack: () -> Unit) {
                 .padding(padding)
                 .padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            if (finished) {
-                Spacer(Modifier.height(20.dp))
+            if (!started) {
                 Text(
-                    "MEMORY CHALLENGE COMPLETE 🎉",
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleLarge
+                    "MEMORY CHALLENGE",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold
                 )
-                Text(
-                    "$score / $MEMORY_ROUNDS",
-                    style = MaterialTheme.typography.displayMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text("Your final score")
+
+                Text("Memorize the number sequence and repeat it correctly.")
+
+                BrainDifficulty.entries.forEach { item ->
+                    FilterChip(
+                        selected = difficulty == item,
+                        onClick = { difficulty = item },
+                        label = { Text(item.label) }
+                    )
+                }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp)
+                ) {
+                    Column(Modifier.padding(18.dp)) {
+                        Text("10 ROUNDS", fontWeight = FontWeight.Bold)
+                        Text("Sequence gets longer as you progress.")
+                        Text("Each answer has a countdown.")
+                        Text("Pause and resume whenever needed.")
+                    }
+                }
+
                 Button(
-                    onClick = { restart() },
+                    onClick = { restartGame() },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Start Brain Challenge")
+                }
+            } else if (finished) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            "CHALLENGE COMPLETED 🎉",
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Text(
+                            "$score / $BRAIN_ROUNDS",
+                            style = MaterialTheme.typography.displayMedium,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+
+                        Text("Correct: $score")
+                        Text("Wrong: $wrong")
+                        Text("Skipped: $skipped")
+                        Text("Time taken: ${elapsedSeconds}s")
+
+                        Text(
+                            "Accuracy: ${score * 100 / BRAIN_ROUNDS}%",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = { restartGame() },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("Play Again")
                 }
+
+                OutlinedButton(
+                    onClick = {
+                        started = false
+                        finished = false
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Change Difficulty")
+                }
+            } else if (paused) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            "GAME PAUSED ⏸",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Text("Your round progress is saved.")
+
+                        Button(onClick = { paused = false }) {
+                            Text("Resume")
+                        }
+                    }
+                }
             } else {
                 Text(
-                    "Round $round of $MEMORY_ROUNDS",
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleLarge
-                )
-                Text(
-                    "Score: $score",
-                    color = MaterialTheme.colorScheme.primary,
+                    "Round $round of $BRAIN_ROUNDS",
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
+                )
+
+                Text("Score: $score  •  Time: ${elapsedSeconds}s")
+
+                LinearProgressIndicator(
+                    progress = {
+                        if (showing) 1f
+                        else secondsLeft / difficulty.answerTime.toFloat()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                )
+
+                Text(
+                    if (showing) "MEMORIZE THE SEQUENCE"
+                    else "REPEAT THE SEQUENCE",
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
                 )
 
                 Card(
@@ -122,23 +285,20 @@ fun BrainGamesScreen(onBack: () -> Unit) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(28.dp),
+                            .padding(26.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            if (showing) "MEMORIZE THESE NUMBERS" else "REPEAT THE SEQUENCE",
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        Spacer(Modifier.height(18.dp))
-                        Text(
                             if (showing) sequence else "●  ●  ●  ●",
                             style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.ExtraBold
                         )
+
                         Spacer(Modifier.height(10.dp))
+
                         Text(
-                            if (showing) "Remember the order!" else "Enter the numbers in the same order."
+                            if (showing) "Remember the exact order."
+                            else "Time left: ${secondsLeft}s"
                         )
                     }
                 }
@@ -171,10 +331,9 @@ fun BrainGamesScreen(onBack: () -> Unit) {
                                     )
                                 }
                             }
-                            if (rowDigits.size < 3) {
-                                repeat(3 - rowDigits.size) {
-                                    Spacer(Modifier.weight(1f))
-                                }
+
+                            repeat(3 - rowDigits.size) {
+                                Spacer(Modifier.weight(1f))
                             }
                         }
                     }
@@ -185,9 +344,7 @@ fun BrainGamesScreen(onBack: () -> Unit) {
                     ) {
                         OutlinedButton(
                             onClick = {
-                                if (entered.isNotEmpty()) {
-                                    entered = entered.dropLast(1)
-                                }
+                                entered = entered.dropLast(1)
                             },
                             modifier = Modifier.weight(1f)
                         ) {
@@ -196,18 +353,18 @@ fun BrainGamesScreen(onBack: () -> Unit) {
 
                         Button(
                             onClick = {
-                                if (entered.length == sequence.length) {
-                                    answered = true
-                                    if (entered == sequence) {
-                                        score++
-                                        message = "Perfect memory! ✅"
-                                    } else {
-                                        message = "Not quite! Correct sequence: $sequence"
-                                    }
+                                answered = true
+
+                                if (entered == sequence) {
+                                    score++
+                                    message = "Perfect memory! ✅"
+                                } else {
+                                    wrong++
+                                    message = "Incorrect. Correct sequence: $sequence"
                                 }
                             },
-                            modifier = Modifier.weight(1f),
-                            enabled = entered.length == sequence.length
+                            enabled = entered.length == sequence.length,
+                            modifier = Modifier.weight(1f)
                         ) {
                             Text("Submit")
                         }
@@ -218,31 +375,25 @@ fun BrainGamesScreen(onBack: () -> Unit) {
                     Text(
                         message,
                         fontWeight = FontWeight.Bold,
-                        color = if (entered == sequence) {
+                        color = if (entered == sequence)
                             MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.error
-                        }
+                        else MaterialTheme.colorScheme.error
                     )
 
                     Button(
                         onClick = {
-                            if (round == MEMORY_ROUNDS) {
+                            if (round == BRAIN_ROUNDS) {
                                 finished = true
                             } else {
                                 round++
-                                sequence = generateMemorySequence(
-                                    (3 + (round - 1) / 2).coerceAtMost(8)
-                                )
-                                entered = ""
-                                answered = false
-                                message = ""
+                                startRound()
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            if (round == MEMORY_ROUNDS) "See Final Result"
+                            if (round == BRAIN_ROUNDS)
+                                "See Final Result"
                             else "Next Round"
                         )
                     }
@@ -257,14 +408,6 @@ fun BrainGamesScreen(onBack: () -> Unit) {
             ) {
                 Text("Exit Brain Games")
             }
-        }
-    }
-}
-
-private fun generateMemorySequence(length: Int): String {
-    return buildString {
-        repeat(length) {
-            append(Random.nextInt(0, 10))
         }
     }
 }
