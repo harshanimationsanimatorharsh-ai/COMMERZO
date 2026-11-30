@@ -302,13 +302,9 @@ val thickBottom = (row + 1) % boxSize == 0 &&
                                             .padding(0.5.dp)
                                             .background(cellBackground)
                                             .border(
-                                                width = if (thickSeparator) {
-                                                    1.5.dp
-                                                } else {
-                                                    0.4.dp
-                                                },
-                                                color = MaterialTheme.colorScheme.outlineVariant
-                                            )
+    width = if (thickRight || thickBottom) 1.5.dp else 0.4.dp,
+    color = MaterialTheme.colorScheme.outlineVariant
+)
                                             .clickable(
                                                 enabled = !completed
                                             ) {
