@@ -70,7 +70,7 @@ private val chessPuzzles = listOf(
         explanation = "The rook travels up the a-file and captures the queen."
     ),
     ChessPuzzle(
-        title = "Knight Fork",
+        title = "Knight Capture",
         description = "Find the knight move that captures the queen.",
         pieces = mapOf(
             42 to ChessPiece("♘", true),
