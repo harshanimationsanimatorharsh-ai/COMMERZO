@@ -11,7 +11,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
+import com.commerzo.app.core.game.GamePhase
+import com.commerzo.app.core.game.GameSessionEngine
+import com.commerzo.app.core.game.GameSessionOptions
+import com.commerzo.app.core.game.GameSessionResultCard
+import com.commerzo.app.core.game.GameSessionTicker
+import com.commerzo.app.core.game.GameSessionTimer
 import kotlin.random.Random
 
 private data class PuzzleQuestion(
@@ -34,70 +39,38 @@ private enum class PuzzleDifficulty(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PuzzleZoneScreen(onBack: () -> Unit) {
+    val engine = remember { GameSessionEngine() }
+    GameSessionTicker(engine)
+
     var difficulty by remember { mutableStateOf(PuzzleDifficulty.MEDIUM) }
     var questions by remember { mutableStateOf(emptyList<PuzzleQuestion>()) }
-
-    var index by remember { mutableIntStateOf(0) }
-    var score by remember { mutableIntStateOf(0) }
-    var wrong by remember { mutableIntStateOf(0) }
-    var unattempted by remember { mutableIntStateOf(0) }
-
     var selected by remember { mutableIntStateOf(-1) }
-    var submitted by remember { mutableStateOf(false) }
-    var finished by remember { mutableStateOf(false) }
-    var paused by remember { mutableStateOf(false) }
 
-    var secondsLeft by remember { mutableIntStateOf(20) }
-    var elapsedSeconds by remember { mutableIntStateOf(0) }
-
+    val index = engine.questionIndex
     val current = questions.getOrNull(index)
+    val submitted = engine.phase == GamePhase.ANSWERED
+    val finished = engine.isFinished
+    val paused = engine.isPaused
 
     fun startRound() {
-        questions = createPuzzleRound(difficulty)
-        index = 0
-        score = 0
-        wrong = 0
-        unattempted = 0
+        val round = createPuzzleRound(difficulty)
+        if (round.isEmpty()) return
+
+        questions = round
         selected = -1
-        submitted = false
-        finished = false
-        paused = false
-        secondsLeft = difficulty.time
-        elapsedSeconds = 0
+
+        engine.start(
+            questionCount = round.size,
+            sessionOptions = GameSessionOptions(
+                stopwatchEnabled = true,
+                countdownSeconds = difficulty.time
+            )
+        )
     }
 
     fun nextPuzzle() {
-        if (index >= questions.lastIndex) {
-            finished = true
-        } else {
-            index++
-            selected = -1
-            submitted = false
-            secondsLeft = difficulty.time
-        }
-    }
-
-    LaunchedEffect(questions.isNotEmpty(), paused, finished) {
-        while (questions.isNotEmpty() && !paused && !finished) {
-            delay(1000)
-            elapsedSeconds++
-        }
-    }
-
-    LaunchedEffect(index, submitted, paused, finished, questions.size) {
-        if (questions.isEmpty() || submitted || paused || finished) {
-            return@LaunchedEffect
-        }
-
-        while (secondsLeft > 0 && !submitted && !paused && !finished) {
-            delay(1000)
-            secondsLeft--
-        }
-
-        if (secondsLeft == 0 && !submitted && !paused && !finished) {
-            unattempted++
-            submitted = true
-        }
+        selected = -1
+        engine.nextQuestion()
     }
 
     Scaffold(
@@ -113,8 +86,14 @@ fun PuzzleZoneScreen(onBack: () -> Unit) {
                 },
                 actions = {
                     if (questions.isNotEmpty() && !finished) {
-                        TextButton(onClick = { paused = !paused }) {
-                            Text(if (paused) "Resume" else "Pause")
+                        if (paused) {
+                            TextButton(onClick = { engine.resume() }) {
+                                Text("Resume")
+                            }
+                        } else if (engine.phase == GamePhase.RUNNING) {
+                            TextButton(onClick = { engine.pause() }) {
+                                Text("Pause")
+                            }
                         }
                     }
                 }
@@ -138,14 +117,18 @@ fun PuzzleZoneScreen(onBack: () -> Unit) {
                 }
 
                 item {
-                    PuzzleDifficulty.entries.forEach { item ->
-                        FilterChip(
-                            selected = difficulty == item,
-                            onClick = { difficulty = item },
-                            label = {
-                                Text("${item.label} • ${item.time}s")
-                            }
-                        )
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        PuzzleDifficulty.entries.forEach { item ->
+                            FilterChip(
+                                selected = difficulty == item,
+                                onClick = { difficulty = item },
+                                label = {
+                                    Text("${item.label} • ${item.time}s")
+                                }
+                            )
+                        }
                     }
                 }
 
@@ -155,11 +138,14 @@ fun PuzzleZoneScreen(onBack: () -> Unit) {
                         shape = RoundedCornerShape(20.dp)
                     ) {
                         Column(Modifier.padding(18.dp)) {
-                            Text("PUZZLE CHALLENGE", fontWeight = FontWeight.Bold)
+                            Text(
+                                "PUZZLE CHALLENGE",
+                                fontWeight = FontWeight.Bold
+                            )
                             Spacer(Modifier.height(8.dp))
                             Text("${difficulty.count} puzzles per round")
                             Text("${difficulty.time} seconds per puzzle")
-                            Text("Track correct, wrong and skipped answers")
+                            Text("Correct, wrong and skipped tracking")
                         }
                     }
                 }
@@ -174,43 +160,10 @@ fun PuzzleZoneScreen(onBack: () -> Unit) {
                 }
             } else if (finished) {
                 item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text("PUZZLE COMPLETED 🎉", fontWeight = FontWeight.Bold)
-
-                            Spacer(Modifier.height(12.dp))
-
-                            Text(
-                                "$score / ${questions.size}",
-                                style = MaterialTheme.typography.displayMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-
-                            Text("Correct answers: $score")
-                            Text("Wrong answers: $wrong")
-                            Text("Unattempted: $unattempted")
-                            Text("Time taken: ${elapsedSeconds}s")
-                            Text(
-                                "Accuracy: ${
-                                    if (questions.isEmpty()) 0
-                                    else score * 100 / questions.size
-                                }%",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
+                    GameSessionResultCard(
+                        summary = engine.summary("puzzle_zone"),
+                        title = "PUZZLE COMPLETED 🎉"
+                    )
                 }
 
                 item {
@@ -225,9 +178,9 @@ fun PuzzleZoneScreen(onBack: () -> Unit) {
                 item {
                     OutlinedButton(
                         onClick = {
+                            engine.reset()
                             questions = emptyList()
-                            finished = false
-                            paused = false
+                            selected = -1
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -254,7 +207,7 @@ fun PuzzleZoneScreen(onBack: () -> Unit) {
                             Spacer(Modifier.height(12.dp))
                             Text("Your current progress is saved.")
                             Spacer(Modifier.height(16.dp))
-                            Button(onClick = { paused = false }) {
+                            Button(onClick = { engine.resume() }) {
                                 Text("Resume")
                             }
                         }
@@ -266,26 +219,29 @@ fun PuzzleZoneScreen(onBack: () -> Unit) {
                         "Puzzle ${index + 1} of ${questions.size}",
                         fontWeight = FontWeight.Bold
                     )
-                    Text("Score: $score")
-                    Text("Time taken: ${elapsedSeconds}s")
+                    Text("Score: ${engine.score}")
+                    Text("Time taken: ${engine.elapsedMillis / 1000L}s")
                 }
 
                 item {
+                    val remaining = engine.remainingMillis ?: 0L
+
                     LinearProgressIndicator(
                         progress = {
-                            secondsLeft / difficulty.time.toFloat()
+                            remaining / (difficulty.time * 1000f)
                         },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(8.dp)
                     )
-                    Text(
-                        "Time left: ${secondsLeft}s",
-                        color = if (secondsLeft <= 5)
-                            MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Time left", fontWeight = FontWeight.Bold)
+                        GameSessionTimer(engine)
+                    }
                 }
 
                 item {
@@ -353,9 +309,9 @@ fun PuzzleZoneScreen(onBack: () -> Unit) {
                         Button(
                             onClick = {
                                 if (selected >= 0) {
-                                    if (selected == current.answer) score++
-                                    else wrong++
-                                    submitted = true
+                                    engine.submitAnswer(
+                                        selected == current.answer
+                                    )
                                 }
                             },
                             enabled = selected >= 0,
@@ -368,9 +324,12 @@ fun PuzzleZoneScreen(onBack: () -> Unit) {
                     item {
                         Text(
                             when {
-                                selected == -1 -> "Time up! No answer submitted."
-                                selected == current.answer -> "Correct answer! ✅"
-                                else -> "Correct answer: ${current.answer}"
+                                selected == -1 ->
+                                    "Time up! No answer submitted."
+                                selected == current.answer ->
+                                    "Correct answer! ✅"
+                                else ->
+                                    "Correct answer: ${current.answer}"
                             },
                             fontWeight = FontWeight.Bold,
                             color = if (selected == current.answer)
