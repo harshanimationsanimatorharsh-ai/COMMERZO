@@ -15,7 +15,6 @@ import com.commerzo.app.core.game.GameSessionOptions
 import com.commerzo.app.core.game.GameSessionResultCard
 import com.commerzo.app.core.game.GameSessionTicker
 import com.commerzo.app.core.game.GameSessionTimer
-import kotlinx.coroutines.delay
 import kotlin.random.Random
 
 private enum class QuickOperation(val title: String, val symbol: String) {
@@ -52,9 +51,11 @@ fun QuickMathScreen(onExit: () -> Unit) {
 
     var operation by remember { mutableStateOf(QuickOperation.ADDITION) }
     var difficulty by remember { mutableStateOf(QuickDifficulty.EASY) }
+
     var question by remember {
         mutableStateOf(generateQuickQuestion(operation, difficulty))
     }
+
     var selected by remember { mutableIntStateOf(-1) }
     var started by remember { mutableStateOf(false) }
 
@@ -82,12 +83,6 @@ fun QuickMathScreen(onExit: () -> Unit) {
         if (hasNext) {
             selected = -1
             question = generateQuickQuestion(operation, difficulty)
-        }
-    }
-
-    LaunchedEffect(engine.phase, engine.questionIndex, started) {
-        if (started && answered && !finished) {
-            selected = -1
         }
     }
 
@@ -241,8 +236,8 @@ fun QuickMathScreen(onExit: () -> Unit) {
 
                 LinearProgressIndicator(
                     progress = {
-                        (engine.remainingMillis ?: 0L) /
-                            (difficulty.time * 1000f)
+                        ((engine.remainingMillis ?: 0L).toFloat() /
+                            (difficulty.time * 1000f)).coerceIn(0f, 1f)
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -296,6 +291,7 @@ fun QuickMathScreen(onExit: () -> Unit) {
                                     )
                                 }
                             }
+
                             if (pair.size == 1) {
                                 Spacer(Modifier.weight(1f))
                             }
@@ -312,23 +308,21 @@ fun QuickMathScreen(onExit: () -> Unit) {
                         Text("Submit Answer")
                     }
                 } else {
-                    val timedOut = engine.unattempted >
-                        (QUICK_MATH_QUESTIONS - engine.questionIndex - 1) +
-                        (QUICK_MATH_QUESTIONS - engine.questionIndex - 1)
+                    val timedOut = selected == -1
 
                     Text(
                         when {
-                            engine.remainingMillis == 0L ->
+                            timedOut ->
                                 "Time is up! Correct answer: ${question.answer}"
+
                             selected == question.answer ->
                                 "Correct answer! ✅"
-                            selected == -1 ->
-                                "Time is up! Correct answer: ${question.answer}"
+
                             else ->
                                 "Correct answer: ${question.answer}"
                         },
                         fontWeight = FontWeight.Bold,
-                        color = if (selected == question.answer)
+                        color = if (!timedOut && selected == question.answer)
                             MaterialTheme.colorScheme.primary
                         else MaterialTheme.colorScheme.error
                     )
