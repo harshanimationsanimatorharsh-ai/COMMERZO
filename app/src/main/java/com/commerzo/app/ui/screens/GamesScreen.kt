@@ -2,55 +2,35 @@
 package com.commerzo.app.ui.screens
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.Extension
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.Quiz
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlin.random.Random
 
-private enum class MathOperation(
-    val title: String,
-    val symbol: String
-) {
+private enum class MathOperation(val title: String, val symbol: String) {
     ADDITION("Addition", "+"),
     SUBTRACTION("Subtraction", "−"),
     MULTIPLICATION("Multiplication", "×"),
     DIVISION("Division", "÷")
+}
+
+private enum class MathDifficulty(
+    val label: String,
+    val time: Int,
+    val range: Int
+) {
+    EASY("Easy", 30, 20),
+    MEDIUM("Medium", 20, 100),
+    HARD("Hard", 12, 500)
 }
 
 private data class MathQuestion(
@@ -65,316 +45,187 @@ private data class MathQuestion(
 }
 
 private enum class GameDestination {
-    OX_BATTLE,
-    HEX_DUEL,
-    ONE_LINE,
-    SUDOKU,
-    NUMBER_MERGE,
-    MEMORY_MATCH,
-    MAZE,
-    CHESS,
-    LUDO,
-    QUIZ,
-    PUZZLE,
-    BRAIN
+    OX_BATTLE, HEX_DUEL, ONE_LINE, SUDOKU,
+    NUMBER_MERGE, MEMORY_MATCH, MAZE, CHESS,
+    LUDO, QUIZ, PUZZLE, BRAIN
 }
 
-private const val ROUND_SIZE = 10
+private const val MATH_ROUND_SIZE = 10
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GamesScreen() {
-    var activeGame by remember {
-        mutableStateOf<GameDestination?>(null)
-    }
-
-    var selectedOperation by remember {
-        mutableStateOf<MathOperation?>(null)
-    }
-
-    fun goHome() {
-        activeGame = null
-        selectedOperation = null
-    }
+    var activeGame by remember { mutableStateOf<GameDestination?>(null) }
+    var selectedOperation by remember { mutableStateOf<MathOperation?>(null) }
 
     when (activeGame) {
-        GameDestination.OX_BATTLE ->
-            OXBattleScreen(onBack = { goHome() })
-
-        GameDestination.HEX_DUEL ->
-            HexDuelScreen(onBack = { goHome() })
-
-        GameDestination.ONE_LINE ->
-            OneLineConnectScreen(onBack = { goHome() })
-
-        GameDestination.SUDOKU ->
-            SudokuMasterScreen(onBack = { goHome() })
-
-        GameDestination.NUMBER_MERGE ->
-            NumberMergeScreen(onBack = { goHome() })
-
-        GameDestination.MEMORY_MATCH ->
-            MemoryMatchScreen(onBack = { goHome() })
-
-        GameDestination.MAZE ->
-            MazeMasterScreen(onBack = { goHome() })
-
-        GameDestination.CHESS ->
-            ChessMindScreen(onBack = { goHome() })
-
-        GameDestination.LUDO ->
-            LudoStrategyScreen(onBack = { goHome() })
-
-        GameDestination.QUIZ ->
-            QuizArenaScreen(onBack = { goHome() })
-
-        GameDestination.PUZZLE ->
-            PuzzleZoneScreen(onBack = { goHome() })
-
-        GameDestination.BRAIN ->
-            BrainGamesScreen(onBack = { goHome() })
+        GameDestination.OX_BATTLE -> OXBattleScreen { activeGame = null }
+        GameDestination.HEX_DUEL -> HexDuelScreen { activeGame = null }
+        GameDestination.ONE_LINE -> OneLineConnectScreen { activeGame = null }
+        GameDestination.SUDOKU -> SudokuMasterScreen { activeGame = null }
+        GameDestination.NUMBER_MERGE -> NumberMergeScreen { activeGame = null }
+        GameDestination.MEMORY_MATCH -> MemoryMatchScreen { activeGame = null }
+        GameDestination.MAZE -> MazeMasterScreen { activeGame = null }
+        GameDestination.CHESS -> ChessMindScreen { activeGame = null }
+        GameDestination.LUDO -> LudoStrategyScreen { activeGame = null }
+        GameDestination.QUIZ -> QuizArenaScreen { activeGame = null }
+        GameDestination.PUZZLE -> PuzzleZoneScreen { activeGame = null }
+        GameDestination.BRAIN -> BrainGamesScreen { activeGame = null }
 
         null -> {
             if (selectedOperation != null) {
-                Scaffold(
-                    topBar = {
-                        TopAppBar(
-                            title = {
-                                Text(
-                                    "Quick Math",
-                                    fontWeight = FontWeight.Bold
-                                )
-                            },
-                            navigationIcon = {
-                                TextButton(
-                                    onClick = {
-                                        selectedOperation = null
-                                    }
-                                ) {
-                                    Text("Back")
-                                }
-                            }
-                        )
-                    }
-                ) { padding ->
-                    QuickMathGame(
-                        operation = selectedOperation!!,
-                        modifier = Modifier.padding(padding),
-                        onExit = {
-                            selectedOperation = null
-                        }
-                    )
-                }
+                QuickMathGame(
+                    initialOperation = selectedOperation!!,
+                    onExit = { selectedOperation = null }
+                )
             } else {
-                Scaffold(
-                    topBar = {
-                        TopAppBar(
-                            title = {
-                                Text(
-                                    "COMMERZO Games 🎮",
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        )
-                    }
-                ) { padding ->
-                    GamesHome(
-                        modifier = Modifier.padding(padding),
-                        onMathClick = {
-                            selectedOperation = MathOperation.ADDITION
-                        },
-                        onGameClick = {
-                            activeGame = it
-                        }
-                    )
-                }
+                GamesHome(
+                    onMathClick = {
+                        selectedOperation = MathOperation.ADDITION
+                    },
+                    onGameClick = { activeGame = it }
+                )
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GamesHome(
-    modifier: Modifier = Modifier,
     onMathClick: () -> Unit,
     onGameClick: (GameDestination) -> Unit
 ) {
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                ),
-                elevation = CardDefaults.cardElevation(7.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(22.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text("COMMERZO Games 🎮", fontWeight = FontWeight.Bold)
+                }
+            )
+        }
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(24.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                    ),
+                    elevation = CardDefaults.cardElevation(7.dp)
                 ) {
-                    Text(
-                        "COMMERZO GAME ZONE",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.labelMedium
-                    )
-
-                    Text(
-                        "Play. Learn. Improve. 🚀",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-
-                    Text(
-                        "Challenge your memory, logic, maths and strategy.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    Column(
+                        Modifier.padding(22.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Text(
+                            "COMMERZO GAME ZONE",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "Play. Learn. Improve. 🚀",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text("Challenge your memory, logic, maths and strategy.")
+                    }
                 }
             }
-        }
 
-        item { GameSectionTitle("QUICK MATH") }
+            item { GameSectionTitle("QUICK MATH") }
+            item {
+                GameMenuCard(
+                    "Quick Math Challenge",
+                    "Addition, subtraction, multiplication and division",
+                    "∑",
+                    onMathClick
+                )
+            }
 
-        item {
-            GameMenuCard(
-                title = "Quick Math Challenge",
-                subtitle = "Addition, subtraction, multiplication and division",
-                symbol = "∑",
-                onClick = onMathClick
-            )
-        }
+            item { GameSectionTitle("STRATEGY GAMES") }
+            item {
+                GameMenuCard("O-X Battle", "Computer or local player", "⭕") {
+                    onGameClick(GameDestination.OX_BATTLE)
+                }
+            }
+            item {
+                GameMenuCard("Hex Duel", "Connect your sides strategically", "⬡") {
+                    onGameClick(GameDestination.HEX_DUEL)
+                }
+            }
+            item {
+                GameMenuCard("Chess Mind", "Solve tactical chess puzzles", "♟") {
+                    onGameClick(GameDestination.CHESS)
+                }
+            }
+            item {
+                GameMenuCard("Ludo Strategy", "Race against computer or player", "🎲") {
+                    onGameClick(GameDestination.LUDO)
+                }
+            }
 
-        item { GameSectionTitle("STRATEGY GAMES") }
+            item { GameSectionTitle("BRAIN & LOGIC GAMES") }
+            item {
+                GameMenuCard("One Line Connect", "Connect every dot in one path", "〰") {
+                    onGameClick(GameDestination.ONE_LINE)
+                }
+            }
+            item {
+                GameMenuCard("Sudoku Master", "Train your number logic", "🔢") {
+                    onGameClick(GameDestination.SUDOKU)
+                }
+            }
+            item {
+                GameMenuCard("Number Merge 2048", "Merge matching tiles", "🔷") {
+                    onGameClick(GameDestination.NUMBER_MERGE)
+                }
+            }
+            item {
+                GameMenuCard("Memory Match", "Find matching pairs", "🧠") {
+                    onGameClick(GameDestination.MEMORY_MATCH)
+                }
+            }
+            item {
+                GameMenuCard("Maze Master", "Find your way through the maze", "🌀") {
+                    onGameClick(GameDestination.MAZE)
+                }
+            }
 
-        item {
-            GameMenuCard(
-                "O-X Battle",
-                "Play against computer or another player",
-                "⭕",
-                onClick = { onGameClick(GameDestination.OX_BATTLE) }
-            )
-        }
+            item { GameSectionTitle("EXISTING GAME ZONE") }
+            item {
+                GameMenuCard("Quiz Arena", "Educational quizzes", "❓") {
+                    onGameClick(GameDestination.QUIZ)
+                }
+            }
+            item {
+                GameMenuCard("Puzzle Zone", "Number patterns and logic", "🧩") {
+                    onGameClick(GameDestination.PUZZLE)
+                }
+            }
+            item {
+                GameMenuCard("Brain Games", "Memory and concentration", "🧠") {
+                    onGameClick(GameDestination.BRAIN)
+                }
+            }
 
-        item {
-            GameMenuCard(
-                "Hex Duel",
-                "Connect your sides with strategic moves",
-                "⬡",
-                onClick = { onGameClick(GameDestination.HEX_DUEL) }
-            )
-        }
-
-        item {
-            GameMenuCard(
-                "Chess Mind",
-                "Solve tactical chess puzzles",
-                "♟",
-                onClick = { onGameClick(GameDestination.CHESS) }
-            )
-        }
-
-        item {
-            GameMenuCard(
-                "Ludo Strategy",
-                "Race against computer or another player",
-                "🎲",
-                onClick = { onGameClick(GameDestination.LUDO) }
-            )
-        }
-
-        item { GameSectionTitle("BRAIN & LOGIC GAMES") }
-
-        item {
-            GameMenuCard(
-                "One Line Connect",
-                "Connect every dot in one continuous path",
-                "〰",
-                onClick = { onGameClick(GameDestination.ONE_LINE) }
-            )
-        }
-
-        item {
-            GameMenuCard(
-                "Sudoku Master",
-                "Train your logic with number puzzles",
-                "🔢",
-                onClick = { onGameClick(GameDestination.SUDOKU) }
-            )
-        }
-
-        item {
-            GameMenuCard(
-                "Number Merge 2048",
-                "Merge matching tiles and reach 2048",
-                "🔷",
-                onClick = { onGameClick(GameDestination.NUMBER_MERGE) }
-            )
-        }
-
-        item {
-            GameMenuCard(
-                "Memory Match",
-                "Find matching pairs and train your memory",
-                "🧠",
-                onClick = { onGameClick(GameDestination.MEMORY_MATCH) }
-            )
-        }
-
-        item {
-            GameMenuCard(
-                "Maze Master",
-                "Find your way through the maze",
-                "🌀",
-                onClick = { onGameClick(GameDestination.MAZE) }
-            )
-        }
-
-        item { GameSectionTitle("EXISTING GAME ZONE") }
-
-        item {
-            GameMenuCard(
-                "Quiz Arena",
-                "Educational quizzes and knowledge challenges",
-                "❓",
-                onClick = { onGameClick(GameDestination.QUIZ) }
-            )
-        }
-
-        item {
-            GameMenuCard(
-                "Puzzle Zone",
-                "Number patterns and logic challenges",
-                "🧩",
-                onClick = { onGameClick(GameDestination.PUZZLE) }
-            )
-        }
-
-        item {
-            GameMenuCard(
-                "Brain Games",
-                "Memory and concentration challenges",
-                "🧠",
-                onClick = { onGameClick(GameDestination.BRAIN) }
-            )
-        }
-
-        item {
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "COMMERZO • Learn. Practice. Score.",
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 14.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.labelSmall
-            )
+            item {
+                Text(
+                    "COMMERZO • Learn. Practice. Score.",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 14.dp),
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -402,13 +253,8 @@ private fun GameMenuCard(
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize()
-            .graphicsLayer {
-                rotationX = 0.7f
-            },
+            .graphicsLayer { rotationX = 0.5f },
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
         elevation = CardDefaults.cardElevation(
             defaultElevation = 6.dp,
             pressedElevation = 2.dp
@@ -426,9 +272,7 @@ private fun GameMenuCard(
                 shape = RoundedCornerShape(17.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer
             ) {
-                androidx.compose.foundation.layout.Box(
-                    contentAlignment = Alignment.Center
-                ) {
+                Box(contentAlignment = Alignment.Center) {
                     Text(
                         symbol,
                         style = MaterialTheme.typography.headlineMedium,
@@ -441,12 +285,7 @@ private fun GameMenuCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-
+                Text(title, fontWeight = FontWeight.Bold)
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodySmall,
@@ -463,381 +302,461 @@ private fun GameMenuCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QuickMathGame(
-    operation: MathOperation,
-    modifier: Modifier = Modifier,
+    initialOperation: MathOperation,
     onExit: () -> Unit
 ) {
-    var currentOperation by remember(operation) {
-        mutableStateOf(operation)
+    var operation by remember(initialOperation) {
+        mutableStateOf(initialOperation)
+    }
+    var difficulty by remember { mutableStateOf(MathDifficulty.EASY) }
+
+    var question by remember {
+        mutableStateOf(generateMathQuestion(operation, difficulty))
     }
 
-    val seenQuestions = remember(operation) {
-        mutableSetOf<String>()
+    var questionNumber by remember { mutableIntStateOf(1) }
+    var score by remember { mutableIntStateOf(0) }
+    var wrong by remember { mutableIntStateOf(0) }
+    var skipped by remember { mutableIntStateOf(0) }
+
+    var selected by remember { mutableIntStateOf(-1) }
+    var submitted by remember { mutableStateOf(false) }
+    var started by remember { mutableStateOf(false) }
+    var paused by remember { mutableStateOf(false) }
+    var finished by remember { mutableStateOf(false) }
+
+    var secondsLeft by remember { mutableIntStateOf(20) }
+    var elapsedSeconds by remember { mutableIntStateOf(0) }
+
+    fun startRound() {
+        questionNumber = 1
+        score = 0
+        wrong = 0
+        skipped = 0
+        elapsedSeconds = 0
+        selected = -1
+        submitted = false
+        paused = false
+        finished = false
+        started = true
+        secondsLeft = difficulty.time
+        question = generateMathQuestion(operation, difficulty)
     }
 
-    var question by remember(operation) {
-        mutableStateOf(generateQuestion(operation, seenQuestions))
+    fun nextQuestion() {
+        if (questionNumber == MATH_ROUND_SIZE) {
+            finished = true
+        } else {
+            questionNumber++
+            selected = -1
+            submitted = false
+            secondsLeft = difficulty.time
+            question = generateMathQuestion(operation, difficulty)
+        }
     }
 
-    var questionNumber by remember(operation) { mutableStateOf(1) }
-    var score by remember(operation) { mutableStateOf(0) }
-    var selectedAnswer by remember(operation) { mutableStateOf<Int?>(null) }
-    var finished by remember(operation) { mutableStateOf(false) }
+    LaunchedEffect(started, paused, finished) {
+        while (started && !paused && !finished) {
+            delay(1000)
+            elapsedSeconds++
+        }
+    }
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        item {
-            Text(
-                "Choose operation",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+    LaunchedEffect(questionNumber, started, paused, submitted, finished) {
+        if (!started || paused || submitted || finished) {
+            return@LaunchedEffect
+        }
+
+        while (secondsLeft > 0 && !paused && !submitted && !finished) {
+            delay(1000)
+            secondsLeft--
+        }
+
+        if (secondsLeft == 0 && !submitted && !paused && !finished) {
+            skipped++
+            submitted = true
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text("Quick Math ⚡", fontWeight = FontWeight.Bold)
+                },
+                navigationIcon = {
+                    TextButton(onClick = onExit) {
+                        Text("Back")
+                    }
+                },
+                actions = {
+                    if (started && !finished) {
+                        TextButton(onClick = { paused = !paused }) {
+                            Text(if (paused) "Resume" else "Pause")
+                        }
+                    }
+                }
             )
         }
-
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MathOperation.entries.take(2).forEach {
-                        OperationButton(
-                            operation = it,
-                            selected = currentOperation == it,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                currentOperation = it
-                                seenQuestions.clear()
-                                question = generateQuestion(it, seenQuestions)
-                                questionNumber = 1
-                                score = 0
-                                selectedAnswer = null
-                                finished = false
-                            }
-                        )
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MathOperation.entries.drop(2).forEach {
-                        OperationButton(
-                            operation = it,
-                            selected = currentOperation == it,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                currentOperation = it
-                                seenQuestions.clear()
-                                question = generateQuestion(it, seenQuestions)
-                                questionNumber = 1
-                                score = 0
-                                selectedAnswer = null
-                                finished = false
-                            }
-                        )
-                    }
-                }
-            }
-        }
-
-        if (finished) {
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("ROUND COMPLETED 🎉")
-
-                        Spacer(Modifier.height(12.dp))
-
-                        Text(
-                            "$score / $ROUND_SIZE",
-                            style = MaterialTheme.typography.displayMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Text("Your final score")
-
-                        Spacer(Modifier.height(18.dp))
-
-                        Button(
-                            onClick = {
-                                seenQuestions.clear()
-                                question = generateQuestion(
-                                    currentOperation,
-                                    seenQuestions
-                                )
-                                questionNumber = 1
-                                score = 0
-                                selectedAnswer = null
-                                finished = false
-                            }
-                        ) {
-                            Text("Play Again")
-                        }
-                    }
-                }
-            }
-        } else {
-            item {
-                Text(
-                    "Question $questionNumber of $ROUND_SIZE",
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "Score: $score",
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    )
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 34.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            currentOperation.title.uppercase(),
-                            style = MaterialTheme.typography.labelMedium
-                        )
-
-                        Spacer(Modifier.height(12.dp))
-
-                        Text(
-                            question.expression,
-                            style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Text("= ?", style = MaterialTheme.typography.titleLarge)
-                    }
-                }
-            }
-
-            item {
-                Text(
-                    "Select your answer",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    question.options.chunked(2).forEach { pair ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            pair.forEach { option ->
-                                val isCorrect = option == question.answer
-
-                                val containerColor = when {
-                                    selectedAnswer == null ->
-                                        MaterialTheme.colorScheme.surfaceVariant
-                                    selectedAnswer == option && isCorrect ->
-                                        MaterialTheme.colorScheme.primaryContainer
-                                    selectedAnswer == option ->
-                                        MaterialTheme.colorScheme.errorContainer
-                                    else ->
-                                        MaterialTheme.colorScheme.surfaceVariant
-                                }
-
-                                Button(
-                                    onClick = {
-                                        if (selectedAnswer == null) {
-                                            selectedAnswer = option
-                                            if (isCorrect) score++
-                                        }
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(58.dp),
-                                    enabled = selectedAnswer == null,
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                        containerColor = containerColor,
-                                        contentColor = MaterialTheme.colorScheme.onSurface
-                                    )
-                                ) {
-                                    Text(
-                                        option.toString(),
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-
-                            if (pair.size == 1) {
-                                Spacer(Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (selectedAnswer != null) {
+    ) { padding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            if (!started) {
                 item {
                     Text(
-                        if (selectedAnswer == question.answer) {
-                            "Correct answer! ✅"
-                        } else {
-                            "Correct answer: ${question.answer}"
-                        },
-                        fontWeight = FontWeight.Bold,
-                        color = if (selectedAnswer == question.answer) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.error
-                        }
+                        "Choose Operation",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold
                     )
+                }
+
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MathOperation.entries.chunked(2).forEach { group ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                group.forEach { item ->
+                                    FilterChip(
+                                        selected = operation == item,
+                                        onClick = {
+                                            operation = item
+                                            question = generateMathQuestion(item, difficulty)
+                                        },
+                                        label = {
+                                            Text("${item.symbol} ${item.title}")
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Text("Choose Difficulty", fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MathDifficulty.entries.forEach { item ->
+                            FilterChip(
+                                selected = difficulty == item,
+                                onClick = {
+                                    difficulty = item
+                                    question = generateMathQuestion(operation, item)
+                                },
+                                label = { Text(item.label) }
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Column(Modifier.padding(18.dp)) {
+                            Text("10 QUESTIONS", fontWeight = FontWeight.Bold)
+                            Text("${difficulty.time} seconds per question")
+                            Text("Correct, wrong and skipped tracking")
+                            Text("Stopwatch and final accuracy")
+                        }
+                    }
                 }
 
                 item {
                     Button(
+                        onClick = { startRound() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Start Quick Math")
+                    }
+                }
+            } else if (finished) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text("ROUND COMPLETED 🎉", fontWeight = FontWeight.Bold)
+                            Text(
+                                "$score / $MATH_ROUND_SIZE",
+                                style = MaterialTheme.typography.displayMedium,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text("Correct: $score")
+                            Text("Wrong: $wrong")
+                            Text("Skipped: $skipped")
+                            Text("Total time: ${elapsedSeconds}s")
+                            Text(
+                                "Average: ${elapsedSeconds / MATH_ROUND_SIZE}s per question"
+                            )
+                            Text(
+                                "Accuracy: ${score * 100 / MATH_ROUND_SIZE}%",
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    Button(
+                        onClick = { startRound() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Play Again")
+                    }
+                }
+
+                item {
+                    OutlinedButton(
                         onClick = {
-                            if (questionNumber == ROUND_SIZE) {
-                                finished = true
-                            } else {
-                                questionNumber++
-                                question = generateQuestion(
-                                    currentOperation,
-                                    seenQuestions
-                                )
-                                selectedAnswer = null
-                            }
+                            started = false
+                            finished = false
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            if (questionNumber == ROUND_SIZE) {
-                                "See Result"
-                            } else {
-                                "Next Question"
+                        Text("Change Settings")
+                    }
+                }
+            } else if (paused) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(26.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                "GAME PAUSED ⏸",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text("Your progress is saved.")
+                            Button(onClick = { paused = false }) {
+                                Text("Resume")
                             }
+                        }
+                    }
+                }
+            } else {
+                item {
+                    Text(
+                        "Question $questionNumber / $MATH_ROUND_SIZE",
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text("Score: $score  •  Wrong: $wrong  •  Skipped: $skipped")
+                    Text("Total time: ${elapsedSeconds}s")
+                }
+
+                item {
+                    LinearProgressIndicator(
+                        progress = {
+                            secondsLeft / difficulty.time.toFloat()
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(8.dp)
+                    )
+                    Text(
+                        "Time left: ${secondsLeft}s",
+                        color = if (secondsLeft <= 5)
+                            MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(24.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.primaryContainer
                         )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 34.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(operation.title.uppercase())
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                question.expression,
+                                style = MaterialTheme.typography.displaySmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text("= ?", style = MaterialTheme.typography.titleLarge)
+                        }
+                    }
+                }
+
+                if (!submitted) {
+                    item {
+                        Text("Select your answer", fontWeight = FontWeight.Bold)
+                    }
+
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            question.options.chunked(2).forEach { pair ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    pair.forEach { option ->
+                                        Button(
+                                            onClick = { selected = option },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(58.dp),
+                                            enabled = selected == -1,
+                                            shape = RoundedCornerShape(14.dp)
+                                        ) {
+                                            Text(
+                                                option.toString(),
+                                                style = MaterialTheme.typography.titleLarge
+                                            )
+                                        }
+                                    }
+                                    if (pair.size == 1) {
+                                        Spacer(Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Button(
+                            onClick = {
+                                if (selected == question.answer) score++
+                                else wrong++
+                                submitted = true
+                            },
+                            enabled = selected != -1,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Submit Answer")
+                        }
+                    }
+                } else {
+                    item {
+                        Text(
+                            when {
+                                selected == -1 -> "Time is up! ⏰"
+                                selected == question.answer -> "Correct answer! ✅"
+                                else -> "Correct answer: ${question.answer}"
+                            },
+                            fontWeight = FontWeight.Bold,
+                            color = if (selected == question.answer)
+                                MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.error
+                        )
+                    }
+
+                    item {
+                        Button(
+                            onClick = { nextQuestion() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                if (questionNumber == MATH_ROUND_SIZE)
+                                    "See Result"
+                                else "Next Question"
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        item {
-            OutlinedButton(
-                onClick = onExit,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Exit Game")
+            item {
+                OutlinedButton(
+                    onClick = onExit,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Exit Quick Math")
+                }
             }
         }
     }
 }
 
-@Composable
-private fun OperationButton(
+private fun generateMathQuestion(
     operation: MathOperation,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    if (selected) {
-        Button(
-            onClick = onClick,
-            modifier = modifier.height(52.dp)
-        ) {
-            Text("${operation.symbol} ${operation.title}")
-        }
-    } else {
-        OutlinedButton(
-            onClick = onClick,
-            modifier = modifier.height(52.dp)
-        ) {
-            Text("${operation.symbol} ${operation.title}")
-        }
-    }
-}
-
-private fun generateQuestion(
-    operation: MathOperation,
-    seen: MutableSet<String>
+    difficulty: MathDifficulty
 ): MathQuestion {
-    repeat(1000) {
-        val first: Int
-        val second: Int
-        val answer: Int
+    val first: Int
+    val second: Int
+    val answer: Int
 
-        when (operation) {
-            MathOperation.ADDITION -> {
-                first = Random.nextInt(1, 501)
-                second = Random.nextInt(1, 501)
-                answer = first + second
-            }
-
-            MathOperation.SUBTRACTION -> {
-                first = Random.nextInt(10, 501)
-                second = Random.nextInt(1, first + 1)
-                answer = first - second
-            }
-
-            MathOperation.MULTIPLICATION -> {
-                first = Random.nextInt(2, 21)
-                second = Random.nextInt(2, 21)
-                answer = first * second
-            }
-
-            MathOperation.DIVISION -> {
-                second = Random.nextInt(2, 13)
-                answer = Random.nextInt(2, 21)
-                first = second * answer
-            }
+    when (operation) {
+        MathOperation.ADDITION -> {
+            first = Random.nextInt(1, difficulty.range + 1)
+            second = Random.nextInt(1, difficulty.range + 1)
+            answer = first + second
         }
 
-        val key = "$first:${operation.name}:$second"
-        if (!seen.add(key)) return@repeat
-
-        val options = mutableSetOf(answer)
-
-        while (options.size < 4) {
-            val candidate = answer + Random.nextInt(-15, 16)
-            if (candidate >= 0 && candidate != answer) {
-                options.add(candidate)
-            }
+        MathOperation.SUBTRACTION -> {
+            first = Random.nextInt(2, difficulty.range + 1)
+            second = Random.nextInt(1, first + 1)
+            answer = first - second
         }
 
-        return MathQuestion(
-            first,
-            second,
-            operation,
-            answer,
-            options.shuffled()
-        )
+        MathOperation.MULTIPLICATION -> {
+            val limit = when (difficulty) {
+                MathDifficulty.EASY -> 10
+                MathDifficulty.MEDIUM -> 20
+                MathDifficulty.HARD -> 50
+            }
+            first = Random.nextInt(2, limit + 1)
+            second = Random.nextInt(2, limit + 1)
+            answer = first * second
+        }
+
+        MathOperation.DIVISION -> {
+            val limit = when (difficulty) {
+                MathDifficulty.EASY -> 10
+                MathDifficulty.MEDIUM -> 20
+                MathDifficulty.HARD -> 50
+            }
+            second = Random.nextInt(2, limit + 1)
+            answer = Random.nextInt(2, limit + 1)
+            first = second * answer
+        }
     }
 
-    val first = Random.nextInt(1, 501)
-    val second = Random.nextInt(1, 501)
-    val answer = first + second
+    val options = mutableSetOf(answer)
+    val offset = maxOf(5, answer / 3)
+
+    while (options.size < 4) {
+        val candidate = answer + Random.nextInt(-offset, offset + 1)
+        if (candidate >= 0 && candidate != answer) {
+            options.add(candidate)
+        }
+    }
 
     return MathQuestion(
-        first,
-        second,
-        MathOperation.ADDITION,
-        answer,
-        listOf(answer, answer + 1, answer + 2, answer + 3).shuffled()
+        first = first,
+        second = second,
+        operation = operation,
+        answer = answer,
+        options = options.shuffled()
     )
 }
