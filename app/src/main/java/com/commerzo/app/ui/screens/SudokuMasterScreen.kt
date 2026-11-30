@@ -8,18 +8,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -45,7 +42,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import kotlin.random.Random
 
 private enum class SudokuDifficulty {
     EASY, MEDIUM, HARD
@@ -64,7 +60,9 @@ fun SudokuMasterScreen(
 ) {
     var boardSize by remember { mutableIntStateOf(4) }
     var difficulty by remember { mutableStateOf(SudokuDifficulty.EASY) }
-    var puzzle by remember { mutableStateOf(createSudokuPuzzle(4, SudokuDifficulty.EASY)) }
+    var puzzle by remember {
+        mutableStateOf(createSudokuPuzzle(4, SudokuDifficulty.EASY))
+    }
 
     val board = remember(puzzle) {
         mutableStateListOf<Int>().apply {
@@ -78,7 +76,6 @@ fun SudokuMasterScreen(
     var seconds by remember(puzzle) { mutableIntStateOf(0) }
     var paused by remember { mutableStateOf(false) }
     var completed by remember { mutableStateOf(false) }
-    var showSolution by remember { mutableStateOf(false) }
 
     val fixedCells = remember(puzzle) {
         puzzle.starting.map { it != 0 }
@@ -107,12 +104,11 @@ fun SudokuMasterScreen(
         seconds = 0
         paused = false
         completed = false
-        showSolution = false
     }
 
     fun checkCompletion() {
-        if (board.allIndexed { index, value ->
-                value == puzzle.solution[index]
+        if (board.indices.all { index ->
+                board[index] == puzzle.solution[index]
             }) {
             completed = true
         }
@@ -126,9 +122,7 @@ fun SudokuMasterScreen(
             completed
         ) return
 
-        val correct = puzzle.solution[selectedCell] == number
-
-        if (correct) {
+        if (puzzle.solution[selectedCell] == number) {
             board[selectedCell] = number
             checkCompletion()
         } else {
@@ -137,8 +131,13 @@ fun SudokuMasterScreen(
     }
 
     fun giveHint() {
-        if (hints <= 0 || selectedCell < 0 || paused || completed) return
-        if (fixedCells[selectedCell]) return
+        if (
+            hints <= 0 ||
+            selectedCell < 0 ||
+            paused ||
+            completed ||
+            fixedCells[selectedCell]
+        ) return
 
         board[selectedCell] = puzzle.solution[selectedCell]
         hints--
@@ -182,11 +181,12 @@ fun SudokuMasterScreen(
                 listOf(4, 9).forEach { size ->
                     FilterChip(
                         selected = boardSize == size,
-                        onClick = {
-                            newGame(size, difficulty)
-                        },
+                        onClick = { newGame(size, difficulty) },
                         label = {
-                            Text(if (size == 4) "4×4 Beginner" else "9×9 Standard")
+                            Text(
+                                if (size == 4) "4×4 Beginner"
+                                else "9×9 Standard"
+                            )
                         }
                     )
                 }
@@ -199,11 +199,12 @@ fun SudokuMasterScreen(
                 SudokuDifficulty.entries.forEach { level ->
                     FilterChip(
                         selected = difficulty == level,
-                        onClick = {
-                            newGame(boardSize, level)
-                        },
+                        onClick = { newGame(boardSize, level) },
                         label = {
-                            Text(level.name.lowercase().replaceFirstChar { it.uppercase() })
+                            Text(
+                                level.name.lowercase()
+                                    .replaceFirstChar { it.uppercase() }
+                            )
                         },
                         modifier = Modifier.padding(horizontal = 2.dp)
                     )
@@ -250,7 +251,10 @@ fun SudokuMasterScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Text("GAME PAUSED", fontWeight = FontWeight.Bold)
+                            Text(
+                                "GAME PAUSED",
+                                fontWeight = FontWeight.Bold
+                            )
                             Button(onClick = { paused = false }) {
                                 Text("Resume")
                             }
@@ -276,7 +280,7 @@ fun SudokuMasterScreen(
                                     val isSelected = selectedCell == index
                                     val isFixed = fixedCells[index]
 
-                                    val background = when {
+                                    val cellBackground = when {
                                         isSelected ->
                                             MaterialTheme.colorScheme.primaryContainer
                                         isFixed ->
@@ -285,17 +289,24 @@ fun SudokuMasterScreen(
                                             MaterialTheme.colorScheme.surface
                                     }
 
+                                    val thickSeparator =
+                                        (col + 1) % boxSize == 0 &&
+                                            col != boardSize - 1 ||
+                                        (row + 1) % boxSize == 0 &&
+                                            row != boardSize - 1
+
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
                                             .fillMaxSize()
                                             .padding(0.5.dp)
-                                            .background(background)
+                                            .background(cellBackground)
                                             .border(
-                                                width = if (
-                                                    (col + 1) % boxSize == 0 &&
-                                                    col != boardSize - 1
-                                                ) 1.5.dp else 0.4.dp,
+                                                width = if (thickSeparator) {
+                                                    1.5.dp
+                                                } else {
+                                                    0.4.dp
+                                                },
                                                 color = MaterialTheme.colorScheme.outlineVariant
                                             )
                                             .clickable(
@@ -411,10 +422,6 @@ fun SudokuMasterScreen(
             ) {
                 Text("New Puzzle")
             }
-
-            if (showSolution) {
-                Text("Solution preview is not available in this version.")
-            }
         }
     }
 }
@@ -440,12 +447,6 @@ private fun formatSudokuTime(seconds: Int): String {
     return "%02d:%02d".format(seconds / 60, seconds % 60)
 }
 
-private fun List<Int>.allIndexed(
-    predicate: (Int, Int) -> Boolean
-): Boolean {
-    return indices.all { index -> predicate(index, this[index]) }
-}
-
 private fun createSudokuPuzzle(
     size: Int,
     difficulty: SudokuDifficulty
@@ -458,13 +459,19 @@ private fun createSudokuPuzzle(
         }
     }.flatten()
 
-    val solution = base.toMutableList()
+    // Shuffle complete bands and rows within each band.
+    val rows = (0 until box).shuffled().flatMap { band ->
+        (0 until box).shuffled().map { offset ->
+            band * box + offset
+        }
+    }
 
-    val rowOrder = (0 until size).toMutableList()
-    val colOrder = (0 until size).toMutableList()
-
-    val rows = rowOrder.shuffled()
-    val cols = colOrder.shuffled()
+    // Shuffle complete stacks and columns within each stack.
+    val cols = (0 until box).shuffled().flatMap { stack ->
+        (0 until box).shuffled().map { offset ->
+            stack * box + offset
+        }
+    }
 
     val shuffledSolution = List(size) { row ->
         List(size) { col ->
@@ -473,22 +480,147 @@ private fun createSudokuPuzzle(
     }.flatten()
 
     val symbols = (1..size).shuffled()
-    val mappedSolution = shuffledSolution.map { symbols[it - 1] }
+    val solution = shuffledSolution.map { symbols[it - 1] }
 
-    val removalCount = when (difficulty) {
+    val targetRemovals = when (difficulty) {
         SudokuDifficulty.EASY -> if (size == 4) 5 else 35
         SudokuDifficulty.MEDIUM -> if (size == 4) 7 else 45
         SudokuDifficulty.HARD -> if (size == 4) 9 else 52
     }
 
-    val starting = mappedSolution.toMutableList()
-    (0 until size * size).shuffled()
-        .take(removalCount)
-        .forEach { starting[it] = 0 }
+    val starting = solution.toMutableList()
+    var removed = 0
+
+    for (index in (0 until size * size).shuffled()) {
+        if (removed >= targetRemovals) break
+
+        val original = starting[index]
+        starting[index] = 0
+
+        // Keep a clue removal only if exactly one solution remains.
+        if (
+            countSudokuSolutions(
+                values = starting.toIntArray(),
+                size = size,
+                box = box,
+                limit = 2
+            ) == 1
+        ) {
+            removed++
+        } else {
+            starting[index] = original
+        }
+    }
 
     return SudokuPuzzle(
         size = size,
-        solution = mappedSolution,
+        solution = solution,
         starting = starting
     )
+}
+
+private fun countSudokuSolutions(
+    values: IntArray,
+    size: Int,
+    box: Int,
+    limit: Int
+): Int {
+    val rowMasks = IntArray(size)
+    val colMasks = IntArray(size)
+    val boxMasks = IntArray(size)
+    val fullMask = (1 shl size) - 1
+
+    fun boxIndex(row: Int, col: Int): Int {
+        return (row / box) * box + col / box
+    }
+
+    for (index in values.indices) {
+        val value = values[index]
+        if (value == 0) continue
+
+        val row = index / size
+        val col = index % size
+        val bit = 1 shl (value - 1)
+        val group = boxIndex(row, col)
+
+        if (
+            (rowMasks[row] and bit) != 0 ||
+            (colMasks[col] and bit) != 0 ||
+            (boxMasks[group] and bit) != 0
+        ) {
+            return 0
+        }
+
+        rowMasks[row] = rowMasks[row] or bit
+        colMasks[col] = colMasks[col] or bit
+        boxMasks[group] = boxMasks[group] or bit
+    }
+
+    var solutionCount = 0
+
+    fun search() {
+        if (solutionCount >= limit) return
+
+        var bestIndex = -1
+        var bestMask = 0
+        var bestCount = size + 1
+
+        for (index in values.indices) {
+            if (values[index] != 0) continue
+
+            val row = index / size
+            val col = index % size
+            val group = boxIndex(row, col)
+
+            val used = rowMasks[row] or
+                colMasks[col] or
+                boxMasks[group]
+
+            val candidates = fullMask and used.inv()
+            val candidateCount = candidates.countOneBits()
+
+            if (candidateCount == 0) return
+
+            if (candidateCount < bestCount) {
+                bestCount = candidateCount
+                bestIndex = index
+                bestMask = candidates
+
+                if (candidateCount == 1) break
+            }
+        }
+
+        if (bestIndex == -1) {
+            solutionCount++
+            return
+        }
+
+        val row = bestIndex / size
+        val col = bestIndex % size
+        val group = boxIndex(row, col)
+
+        var candidates = bestMask
+
+        while (candidates != 0 && solutionCount < limit) {
+            val bit = candidates and -candidates
+            candidates = candidates xor bit
+
+            values[bestIndex] = bit.countTrailingZeroBits() + 1
+
+            rowMasks[row] = rowMasks[row] or bit
+            colMasks[col] = colMasks[col] or bit
+            boxMasks[group] = boxMasks[group] or bit
+
+            search()
+
+            rowMasks[row] = rowMasks[row] xor bit
+            colMasks[col] = colMasks[col] xor bit
+            boxMasks[group] = boxMasks[group] xor bit
+
+            values[bestIndex] = 0
+        }
+    }
+
+    search()
+    return solutionCount
 }
