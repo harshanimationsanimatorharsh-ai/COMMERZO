@@ -14,16 +14,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,9 +32,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,109 +64,128 @@ private data class MathQuestion(
         get() = "$first ${operation.symbol} $second"
 }
 
+private enum class GameDestination {
+    OX_BATTLE,
+    HEX_DUEL,
+    ONE_LINE,
+    SUDOKU,
+    NUMBER_MERGE,
+    MEMORY_MATCH,
+    MAZE,
+    CHESS,
+    LUDO,
+    QUIZ,
+    PUZZLE,
+    BRAIN
+}
+
 private const val ROUND_SIZE = 10
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GamesScreen() {
+    var activeGame by remember {
+        mutableStateOf<GameDestination?>(null)
+    }
+
     var selectedOperation by remember {
         mutableStateOf<MathOperation?>(null)
     }
 
-    var showQuizArena by remember { mutableStateOf(false) }
-    var showPuzzleZone by remember { mutableStateOf(false) }
-    var showBrainGames by remember { mutableStateOf(false) }
-    var showOXBattle by remember { mutableStateOf(false) }
-    var showHexDuel by remember { mutableStateOf(false) }
+    fun goHome() {
+        activeGame = null
+        selectedOperation = null
+    }
 
-    when {
-        showOXBattle -> {
-            OXBattleScreen(
-                onBack = { showOXBattle = false }
-            )
-        }
+    when (activeGame) {
+        GameDestination.OX_BATTLE ->
+            OXBattleScreen(onBack = { goHome() })
 
-        showHexDuel -> {
-            HexDuelScreen(
-                onBack = { showHexDuel = false }
-            )
-        }
+        GameDestination.HEX_DUEL ->
+            HexDuelScreen(onBack = { goHome() })
 
-        showQuizArena -> {
-            QuizArenaScreen(
-                onBack = { showQuizArena = false }
-            )
-        }
+        GameDestination.ONE_LINE ->
+            OneLineConnectScreen(onBack = { goHome() })
 
-        showPuzzleZone -> {
-            PuzzleZoneScreen(
-                onBack = { showPuzzleZone = false }
-            )
-        }
+        GameDestination.SUDOKU ->
+            SudokuMasterScreen(onBack = { goHome() })
 
-        showBrainGames -> {
-            BrainGamesScreen(
-                onBack = { showBrainGames = false }
-            )
-        }
+        GameDestination.NUMBER_MERGE ->
+            NumberMergeScreen(onBack = { goHome() })
 
-        else -> {
-            Scaffold(
-                topBar = {
-                    TopAppBar(
-                        title = {
-                            Text(
-                                text = if (selectedOperation == null) {
-                                    "Games 🎮"
-                                } else {
-                                    "Quick Math"
-                                },
-                                fontWeight = FontWeight.Bold
-                            )
-                        },
-                        navigationIcon = {
-                            if (selectedOperation != null) {
+        GameDestination.MEMORY_MATCH ->
+            MemoryMatchScreen(onBack = { goHome() })
+
+        GameDestination.MAZE ->
+            MazeMasterScreen(onBack = { goHome() })
+
+        GameDestination.CHESS ->
+            ChessMindScreen(onBack = { goHome() })
+
+        GameDestination.LUDO ->
+            LudoStrategyScreen(onBack = { goHome() })
+
+        GameDestination.QUIZ ->
+            QuizArenaScreen(onBack = { goHome() })
+
+        GameDestination.PUZZLE ->
+            PuzzleZoneScreen(onBack = { goHome() })
+
+        GameDestination.BRAIN ->
+            BrainGamesScreen(onBack = { goHome() })
+
+        null -> {
+            if (selectedOperation != null) {
+                Scaffold(
+                    topBar = {
+                        TopAppBar(
+                            title = {
+                                Text(
+                                    "Quick Math",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            },
+                            navigationIcon = {
                                 TextButton(
-                                    onClick = { selectedOperation = null }
+                                    onClick = {
+                                        selectedOperation = null
+                                    }
                                 ) {
-                                    Icon(
-                                        Icons.Default.ArrowBack,
-                                        contentDescription = "Back"
-                                    )
                                     Text("Back")
                                 }
                             }
+                        )
+                    }
+                ) { padding ->
+                    QuickMathGame(
+                        operation = selectedOperation!!,
+                        modifier = Modifier.padding(padding),
+                        onExit = {
+                            selectedOperation = null
                         }
                     )
                 }
-            ) { padding ->
-                if (selectedOperation == null) {
+            } else {
+                Scaffold(
+                    topBar = {
+                        TopAppBar(
+                            title = {
+                                Text(
+                                    "COMMERZO Games 🎮",
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        )
+                    }
+                ) { padding ->
                     GamesHome(
                         modifier = Modifier.padding(padding),
                         onMathClick = {
                             selectedOperation = MathOperation.ADDITION
                         },
-                        onQuizClick = {
-                            showQuizArena = true
-                        },
-                        onPuzzleClick = {
-                            showPuzzleZone = true
-                        },
-                        onBrainClick = {
-                            showBrainGames = true
-                        },
-                        onOXClick = {
-                            showOXBattle = true
-                        },
-                        onHexClick = {
-                            showHexDuel = true
+                        onGameClick = {
+                            activeGame = it
                         }
-                    )
-                } else {
-                    QuickMathGame(
-                        operation = selectedOperation!!,
-                        modifier = Modifier.padding(padding),
-                        onExit = { selectedOperation = null }
                     )
                 }
             }
@@ -179,224 +197,268 @@ fun GamesScreen() {
 private fun GamesHome(
     modifier: Modifier = Modifier,
     onMathClick: () -> Unit,
-    onQuizClick: () -> Unit,
-    onPuzzleClick: () -> Unit,
-    onBrainClick: () -> Unit,
-    onOXClick: () -> Unit,
-    onHexClick: () -> Unit
+    onGameClick: (GameDestination) -> Unit
 ) {
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 ),
-                shape = RoundedCornerShape(24.dp),
-                elevation = CardDefaults.cardElevation(8.dp)
+                elevation = CardDefaults.cardElevation(7.dp)
             ) {
-                Column(Modifier.padding(22.dp)) {
+                Column(
+                    modifier = Modifier.padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
                     Text(
-                        "PLAY. LEARN. IMPROVE.",
-                        style = MaterialTheme.typography.labelMedium,
+                        "COMMERZO GAME ZONE",
                         color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Text(
-                        "Welcome to Game Zone 🎮",
-                        style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        style = MaterialTheme.typography.labelMedium
                     )
 
-                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Play. Learn. Improve. 🚀",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.ExtraBold
+                    )
 
                     Text(
-                        "Challenge your maths, memory and logical thinking.",
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        "Challenge your memory, logic, maths and strategy.",
+                        style = MaterialTheme.typography.bodyMedium
                     )
                 }
             }
         }
 
-        item {
-            Text(
-                "Quick Math",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
+        item { GameSectionTitle("QUICK MATH") }
 
         item {
             GameMenuCard(
                 title = "Quick Math Challenge",
                 subtitle = "Addition, subtraction, multiplication and division",
-                icon = {
-                    Icon(
-                        Icons.Default.Calculate,
-                        contentDescription = null,
-                        modifier = Modifier.size(32.dp)
-                    )
-                },
+                symbol = "∑",
                 onClick = onMathClick
             )
         }
 
+        item { GameSectionTitle("STRATEGY GAMES") }
+
         item {
+            GameMenuCard(
+                "O-X Battle",
+                "Play against computer or another player",
+                "⭕",
+                onClick = { onGameClick(GameDestination.OX_BATTLE) }
+            )
+        }
+
+        item {
+            GameMenuCard(
+                "Hex Duel",
+                "Connect your sides with strategic moves",
+                "⬡",
+                onClick = { onGameClick(GameDestination.HEX_DUEL) }
+            )
+        }
+
+        item {
+            GameMenuCard(
+                "Chess Mind",
+                "Solve tactical chess puzzles",
+                "♟",
+                onClick = { onGameClick(GameDestination.CHESS) }
+            )
+        }
+
+        item {
+            GameMenuCard(
+                "Ludo Strategy",
+                "Race against computer or another player",
+                "🎲",
+                onClick = { onGameClick(GameDestination.LUDO) }
+            )
+        }
+
+        item { GameSectionTitle("BRAIN & LOGIC GAMES") }
+
+        item {
+            GameMenuCard(
+                "One Line Connect",
+                "Connect every dot in one continuous path",
+                "〰",
+                onClick = { onGameClick(GameDestination.ONE_LINE) }
+            )
+        }
+
+        item {
+            GameMenuCard(
+                "Sudoku Master",
+                "Train your logic with number puzzles",
+                "🔢",
+                onClick = { onGameClick(GameDestination.SUDOKU) }
+            )
+        }
+
+        item {
+            GameMenuCard(
+                "Number Merge 2048",
+                "Merge matching tiles and reach 2048",
+                "🔷",
+                onClick = { onGameClick(GameDestination.NUMBER_MERGE) }
+            )
+        }
+
+        item {
+            GameMenuCard(
+                "Memory Match",
+                "Find matching pairs and train your memory",
+                "🧠",
+                onClick = { onGameClick(GameDestination.MEMORY_MATCH) }
+            )
+        }
+
+        item {
+            GameMenuCard(
+                "Maze Master",
+                "Find your way through the maze",
+                "🌀",
+                onClick = { onGameClick(GameDestination.MAZE) }
+            )
+        }
+
+        item { GameSectionTitle("EXISTING GAME ZONE") }
+
+        item {
+            GameMenuCard(
+                "Quiz Arena",
+                "Educational quizzes and knowledge challenges",
+                "❓",
+                onClick = { onGameClick(GameDestination.QUIZ) }
+            )
+        }
+
+        item {
+            GameMenuCard(
+                "Puzzle Zone",
+                "Number patterns and logic challenges",
+                "🧩",
+                onClick = { onGameClick(GameDestination.PUZZLE) }
+            )
+        }
+
+        item {
+            GameMenuCard(
+                "Brain Games",
+                "Memory and concentration challenges",
+                "🧠",
+                onClick = { onGameClick(GameDestination.BRAIN) }
+            )
+        }
+
+        item {
+            Spacer(Modifier.height(12.dp))
             Text(
-                "Strategy Games",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        item {
-            GameMenuCard(
-                title = "O-X Battle",
-                subtitle = "Player vs Computer or Local 2 Player",
-                icon = {
-                    Text(
-                        "X O",
-                        fontWeight = FontWeight.ExtraBold,
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                },
-                onClick = onOXClick
-            )
-        }
-
-        item {
-            GameMenuCard(
-                title = "Hex Duel",
-                subtitle = "Connect your sides • Strategy vs Computer or 2 Players",
-                icon = {
-                    Text(
-                        "⬡",
-                        fontWeight = FontWeight.ExtraBold,
-                        style = MaterialTheme.typography.headlineMedium
-                    )
-                },
-                onClick = onHexClick
-            )
-        }
-
-        item {
-            Text(
-                "More Games",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        item {
-            GameMenuCard(
-                title = "Quiz Arena",
-                subtitle = "Educational quizzes with changing questions",
-                icon = {
-                    Icon(Icons.Default.Quiz, contentDescription = null)
-                },
-                onClick = onQuizClick
-            )
-        }
-
-        item {
-            GameMenuCard(
-                title = "Puzzle Zone",
-                subtitle = "Number patterns and logic challenges",
-                icon = {
-                    Icon(Icons.Default.Extension, contentDescription = null)
-                },
-                onClick = onPuzzleClick
-            )
-        }
-
-        item {
-            GameMenuCard(
-                title = "Brain Games",
-                subtitle = "Memory and concentration challenges",
-                icon = {
-                    Icon(Icons.Default.Psychology, contentDescription = null)
-                },
-                onClick = onBrainClick
+                "COMMERZO • Learn. Practice. Score.",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 14.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall
             )
         }
     }
 }
 
 @Composable
+private fun GameSectionTitle(title: String) {
+    Text(
+        title,
+        modifier = Modifier.padding(top = 10.dp, bottom = 2.dp),
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.ExtraBold,
+        color = MaterialTheme.colorScheme.primary
+    )
+}
+
+@Composable
 private fun GameMenuCard(
     title: String,
     subtitle: String,
-    icon: @Composable () -> Unit,
-    onClick: () -> Unit = {},
-    enabled: Boolean = true
+    symbol: String,
+    onClick: () -> Unit
 ) {
     Card(
         onClick = onClick,
-        enabled = enabled,
         modifier = Modifier
             .fillMaxWidth()
             .animateContentSize()
             .graphicsLayer {
-                rotationX = 1.2f
+                rotationX = 0.7f
             },
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = 7.dp,
+            defaultElevation = 6.dp,
             pressedElevation = 2.dp
         )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(15.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier.size(56.dp)
+                modifier = Modifier.size(58.dp),
+                shape = RoundedCornerShape(17.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer
             ) {
                 androidx.compose.foundation.layout.Box(
                     contentAlignment = Alignment.Center
                 ) {
-                    icon()
+                    Text(
+                        symbol,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
 
-            Column(Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Text(
                     title,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
                 )
-
-                Spacer(Modifier.height(4.dp))
 
                 Text(
                     subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-
-                if (!enabled) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Coming in next update",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
             }
+
+            Text(
+                "›",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
     }
 }
@@ -533,7 +595,6 @@ private fun QuickMathGame(
                     "Question $questionNumber of $ROUND_SIZE",
                     fontWeight = FontWeight.Bold
                 )
-
                 Text(
                     "Score: $score",
                     color = MaterialTheme.colorScheme.primary,
@@ -568,12 +629,7 @@ private fun QuickMathGame(
                             fontWeight = FontWeight.Bold
                         )
 
-                        Spacer(Modifier.height(8.dp))
-
-                        Text(
-                            "= ?",
-                            style = MaterialTheme.typography.titleLarge
-                        )
+                        Text("= ?", style = MaterialTheme.typography.titleLarge)
                     }
                 }
             }
@@ -616,7 +672,7 @@ private fun QuickMathGame(
                                         .height(58.dp),
                                     enabled = selectedAnswer == null,
                                     shape = RoundedCornerShape(14.dp),
-                                    colors = ButtonDefaults.buttonColors(
+                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                                         containerColor = containerColor,
                                         contentColor = MaterialTheme.colorScheme.onSurface
                                     )
