@@ -1,6 +1,6 @@
-
 package com.commerzo.app.ui.screens
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlin.random.Random
@@ -75,8 +76,15 @@ fun GamesScreen() {
     var showQuizArena by remember { mutableStateOf(false) }
     var showPuzzleZone by remember { mutableStateOf(false) }
     var showBrainGames by remember { mutableStateOf(false) }
+    var showOXBattle by remember { mutableStateOf(false) }
 
     when {
+        showOXBattle -> {
+            OXBattleScreen(
+                onBack = { showOXBattle = false }
+            )
+        }
+
         showQuizArena -> {
             QuizArenaScreen(
                 onBack = { showQuizArena = false }
@@ -139,6 +147,9 @@ fun GamesScreen() {
                         },
                         onBrainClick = {
                             showBrainGames = true
+                        },
+                        onOXClick = {
+                            showOXBattle = true
                         }
                     )
                 } else {
@@ -159,7 +170,8 @@ private fun GamesHome(
     onMathClick: () -> Unit,
     onQuizClick: () -> Unit,
     onPuzzleClick: () -> Unit,
-    onBrainClick: () -> Unit
+    onBrainClick: () -> Unit,
+    onOXClick: () -> Unit
 ) {
     LazyColumn(
         modifier = modifier
@@ -172,7 +184,8 @@ private fun GamesHome(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 ),
-                shape = RoundedCornerShape(24.dp)
+                shape = RoundedCornerShape(24.dp),
+                elevation = CardDefaults.cardElevation(8.dp)
             ) {
                 Column(Modifier.padding(22.dp)) {
                     Text(
@@ -219,6 +232,29 @@ private fun GamesHome(
                     )
                 },
                 onClick = onMathClick
+            )
+        }
+
+        item {
+            Text(
+                "Strategy Games",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        item {
+            GameMenuCard(
+                title = "O-X Battle",
+                subtitle = "Player vs Computer or Local 2 Player",
+                icon = {
+                    Text(
+                        "X O",
+                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                },
+                onClick = onOXClick
             )
         }
 
@@ -276,13 +312,19 @@ private fun GameMenuCard(
     Card(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize()
+            .graphicsLayer {
+                rotationX = 1.2f
+            },
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
         elevation = CardDefaults.cardElevation(
-            defaultElevation = 2.dp
+            defaultElevation = 7.dp,
+            pressedElevation = 2.dp
         )
     ) {
         Row(
@@ -293,9 +335,9 @@ private fun GameMenuCard(
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier.size(54.dp)
+                modifier = Modifier.size(56.dp)
             ) {
                 androidx.compose.foundation.layout.Box(
                     contentAlignment = Alignment.Center
@@ -522,15 +564,14 @@ private fun QuickMathGame(
                     question.options.chunked(2).forEach { pair ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             pair.forEach { option ->
-                                val isSelected = selectedAnswer == option
                                 val isCorrect = option == question.answer
 
                                 val containerColor = when {
                                     selectedAnswer == null ->
                                         MaterialTheme.colorScheme.surfaceVariant
-                                    isSelected && isCorrect ->
+                                    selectedAnswer == option && isCorrect ->
                                         MaterialTheme.colorScheme.primaryContainer
-                                    isSelected ->
+                                    selectedAnswer == option ->
                                         MaterialTheme.colorScheme.errorContainer
                                     else ->
                                         MaterialTheme.colorScheme.surfaceVariant
