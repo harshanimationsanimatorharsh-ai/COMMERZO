@@ -1,20 +1,49 @@
 
 package com.commerzo.app.ui.screens
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.commerzo.app.core.game.GamePhase
+import com.commerzo.app.core.game.GameSessionEngine
+import com.commerzo.app.core.game.GameSessionResultCard
+import com.commerzo.app.core.game.GameSessionTicker
+import com.commerzo.app.core.game.GameSessionTimer
+import com.commerzo.app.data.model.GameSessionOptions
 import com.commerzo.app.data.model.Question
 import com.commerzo.app.data.model.QuestionDifficulty
 import com.commerzo.app.data.repository.QuestionRepository
-import kotlinx.coroutines.delay
 
 private enum class QuizDifficulty(val label: String) {
     ALL("All"),
@@ -35,88 +64,59 @@ private const val QUIZ_QUESTION_TIME = 20
 fun QuizArenaScreen(onBack: () -> Unit) {
     val repository = remember { QuestionRepository() }
     val allQuestions = remember { repository.getAllQuestions() }
+    val engine = remember { GameSessionEngine() }
+
+    GameSessionTicker(engine)
 
     var difficulty by remember { mutableStateOf(QuizDifficulty.ALL) }
     var questions by remember { mutableStateOf<List<Question>>(emptyList()) }
     var options by remember { mutableStateOf<List<QuizOption>>(emptyList()) }
-
-    var questionIndex by remember { mutableIntStateOf(0) }
-    var score by remember { mutableIntStateOf(0) }
-    var wrong by remember { mutableIntStateOf(0) }
-    var unattempted by remember { mutableIntStateOf(0) }
-
     var selectedOption by remember { mutableIntStateOf(-1) }
-    var submitted by remember { mutableStateOf(false) }
-    var finished by remember { mutableStateOf(false) }
-    var paused by remember { mutableStateOf(false) }
 
-    var secondsLeft by remember { mutableIntStateOf(QUIZ_QUESTION_TIME) }
-    var elapsedSeconds by remember { mutableIntStateOf(0) }
+    val current = questions.getOrNull(engine.questionIndex)
+    val answered = engine.phase == GamePhase.ANSWERED
+    val finished = engine.isFinished
+    val paused = engine.isPaused
 
-    val current = questions.getOrNull(questionIndex)
+    val selectedPool = when (difficulty) {
+        QuizDifficulty.ALL -> allQuestions
+        QuizDifficulty.EASY -> allQuestions.filter {
+            it.difficulty == QuestionDifficulty.EASY
+        }
+        QuizDifficulty.MEDIUM -> allQuestions.filter {
+            it.difficulty == QuestionDifficulty.MEDIUM
+        }
+        QuizDifficulty.HARD -> allQuestions.filter {
+            it.difficulty == QuestionDifficulty.HARD
+        }
+    }.distinctBy { it.id }
 
     fun startRound() {
-        val pool = when (difficulty) {
-            QuizDifficulty.ALL -> allQuestions
-            QuizDifficulty.EASY -> allQuestions.filter {
-                it.difficulty == QuestionDifficulty.EASY
-            }
-            QuizDifficulty.MEDIUM -> allQuestions.filter {
-                it.difficulty == QuestionDifficulty.MEDIUM
-            }
-            QuizDifficulty.HARD -> allQuestions.filter {
-                it.difficulty == QuestionDifficulty.HARD
-            }
-        }
+        val selectedQuestions = selectedPool.shuffled().take(10)
+        if (selectedQuestions.isEmpty()) return
 
-        questions = pool.distinctBy { it.id }.shuffled().take(10)
-        questionIndex = 0
-        score = 0
-        wrong = 0
-        unattempted = 0
+        questions = selectedQuestions
+        options = prepareQuizOptions(selectedQuestions.first())
         selectedOption = -1
-        submitted = false
-        finished = false
-        paused = false
-        secondsLeft = QUIZ_QUESTION_TIME
-        elapsedSeconds = 0
 
-        options = questions.firstOrNull()?.let { prepareQuizOptions(it) }
-            ?: emptyList()
+        engine.start(
+            questionCount = selectedQuestions.size,
+            sessionOptions = GameSessionOptions(
+                stopwatchEnabled = true,
+                countdownSeconds = QUIZ_QUESTION_TIME
+            )
+        )
     }
 
     fun nextQuestion() {
-        if (questionIndex >= questions.lastIndex) {
-            finished = true
-        } else {
-            questionIndex++
-            selectedOption = -1
-            submitted = false
-            secondsLeft = QUIZ_QUESTION_TIME
-            options = prepareQuizOptions(questions[questionIndex])
-        }
-    }
+        selectedOption = -1
 
-    LaunchedEffect(questions.isNotEmpty(), paused, finished) {
-        while (questions.isNotEmpty() && !paused && !finished) {
-            delay(1000)
-            elapsedSeconds++
-        }
-    }
+        val hasNext = engine.nextQuestion()
 
-    LaunchedEffect(questionIndex, submitted, paused, finished, questions.size) {
-        if (questions.isEmpty() || submitted || paused || finished) {
-            return@LaunchedEffect
-        }
-
-        while (secondsLeft > 0 && !submitted && !paused && !finished) {
-            delay(1000)
-            secondsLeft--
-        }
-
-        if (secondsLeft == 0 && !submitted && !paused && !finished) {
-            unattempted++
-            submitted = true
+        if (hasNext) {
+            options = prepareQuizOptions(
+                questions[engine.questionIndex]
+            )
         }
     }
 
@@ -133,10 +133,14 @@ fun QuizArenaScreen(onBack: () -> Unit) {
                 },
                 actions = {
                     if (questions.isNotEmpty() && !finished) {
-                        TextButton(
-                            onClick = { paused = !paused }
-                        ) {
-                            Text(if (paused) "Resume" else "Pause")
+                        if (paused) {
+                            TextButton(onClick = { engine.resume() }) {
+                                Text("Resume")
+                            }
+                        } else if (engine.phase == GamePhase.RUNNING) {
+                            TextButton(onClick = { engine.pause() }) {
+                                Text("Pause")
+                            }
                         }
                     }
                 }
@@ -185,74 +189,36 @@ fun QuizArenaScreen(onBack: () -> Unit) {
                             Text("• Up to 10 questions per round")
                             Text("• 20 seconds per question")
                             Text("• Pause and resume anytime")
-                            Text("• Final accuracy and performance report")
+                            Text("• Final performance report")
                         }
                     }
                 }
 
                 item {
+                    if (selectedPool.isEmpty()) {
+                        Text(
+                            if (allQuestions.isEmpty()) {
+                                "Question bank is currently unavailable."
+                            } else {
+                                "No questions available for this difficulty."
+                            },
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+
                     Button(
                         onClick = { startRound() },
+                        enabled = selectedPool.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Start Quiz")
                     }
                 }
-
-                if (allQuestions.isEmpty()) {
-                    item {
-                        Text(
-                            "Question bank is currently unavailable.",
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
             } else if (finished) {
                 item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                "QUIZ COMPLETED 🎉",
-                                fontWeight = FontWeight.Bold
-                            )
-
-                            Spacer(Modifier.height(14.dp))
-
-                            Text(
-                                "$score / ${questions.size}",
-                                style = MaterialTheme.typography.displayMedium,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-
-                            Text("Correct answers")
-
-                            Spacer(Modifier.height(12.dp))
-
-                            Text("Wrong: $wrong")
-                            Text("Unattempted: $unattempted")
-                            Text("Time taken: ${elapsedSeconds}s")
-
-                            val accuracy = if (questions.isEmpty()) 0
-                            else score * 100 / questions.size
-
-                            Text(
-                                "Accuracy: $accuracy%",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
+                    GameSessionResultCard(
+                        summary = engine.summary("quiz_arena")
+                    )
                 }
 
                 item {
@@ -267,9 +233,10 @@ fun QuizArenaScreen(onBack: () -> Unit) {
                 item {
                     OutlinedButton(
                         onClick = {
+                            engine.reset()
                             questions = emptyList()
-                            finished = false
-                            paused = false
+                            options = emptyList()
+                            selectedOption = -1
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -296,7 +263,7 @@ fun QuizArenaScreen(onBack: () -> Unit) {
                             Spacer(Modifier.height(12.dp))
                             Text("Your progress is saved for this round.")
                             Spacer(Modifier.height(18.dp))
-                            Button(onClick = { paused = false }) {
+                            Button(onClick = { engine.resume() }) {
                                 Text("Resume Quiz")
                             }
                         }
@@ -305,27 +272,35 @@ fun QuizArenaScreen(onBack: () -> Unit) {
             } else if (current != null) {
                 item {
                     Text(
-                        "Question ${questionIndex + 1} of ${questions.size}",
+                        "Question ${engine.questionIndex + 1} of ${questions.size}",
                         fontWeight = FontWeight.Bold
                     )
-                    Text("Score: $score")
-                    Text("Time taken: ${elapsedSeconds}s")
+                    Text("Score: ${engine.score}")
+                    Text("Time taken: ${engine.elapsedMillis / 1000L}s")
                 }
 
                 item {
+                    val remaining = engine.remainingMillis ?: 0L
+
                     LinearProgressIndicator(
-                        progress = { secondsLeft / QUIZ_QUESTION_TIME.toFloat() },
+                        progress = {
+                            remaining / (QUIZ_QUESTION_TIME * 1000f)
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(8.dp)
                     )
-                    Text(
-                        "Time left: ${secondsLeft}s",
-                        color = if (secondsLeft <= 5)
-                            MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            "Time left",
+                            fontWeight = FontWeight.Bold
+                        )
+                        GameSessionTimer(engine)
+                    }
                 }
 
                 item {
@@ -362,16 +337,17 @@ fun QuizArenaScreen(onBack: () -> Unit) {
 
                     OutlinedButton(
                         onClick = {
-                            if (!submitted) selectedOption = index
+                            if (!answered) selectedOption = index
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !submitted,
+                        enabled = !answered,
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = if (isSelected)
-                                MaterialTheme.colorScheme.secondaryContainer
-                            else MaterialTheme.colorScheme.surface
-                        )
+                        colors = androidx.compose.material3.ButtonDefaults
+                            .outlinedButtonColors(
+                                containerColor = if (isSelected)
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                else MaterialTheme.colorScheme.surface
+                            )
                     ) {
                         Text(
                             "${'A' + index}. ${option.text}",
@@ -383,17 +359,16 @@ fun QuizArenaScreen(onBack: () -> Unit) {
                     }
                 }
 
-                if (!submitted) {
+                if (!answered) {
                     item {
                         Button(
                             onClick = {
-                                if (selectedOption >= 0) {
-                                    if (options[selectedOption].isCorrect) {
-                                        score++
-                                    } else {
-                                        wrong++
-                                    }
-                                    submitted = true
+                                if (selectedOption >= 0 &&
+                                    selectedOption < options.size
+                                ) {
+                                    engine.submitAnswer(
+                                        options[selectedOption].isCorrect
+                                    )
                                 }
                             },
                             enabled = selectedOption >= 0,
@@ -410,12 +385,15 @@ fun QuizArenaScreen(onBack: () -> Unit) {
 
                         Text(
                             when {
-                                selectedOption == -1 ->
+                                engine.unattempted > 0 &&
+                                    selectedOption == -1 ->
                                     "Time up! No answer submitted."
+
                                 correctIndex == selectedOption ->
                                     "Correct answer! ✅"
+
                                 else ->
-                                    "Correct answer: ${options[correctIndex].text}"
+                                    "Correct answer: ${options.getOrNull(correctIndex)?.text.orEmpty()}"
                             },
                             fontWeight = FontWeight.Bold,
                             color = if (
@@ -435,7 +413,7 @@ fun QuizArenaScreen(onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                if (questionIndex == questions.lastIndex)
+                                if (engine.questionIndex == questions.lastIndex)
                                     "Finish Quiz"
                                 else "Next Question"
                             )
