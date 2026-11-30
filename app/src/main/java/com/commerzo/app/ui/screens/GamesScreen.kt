@@ -1,3 +1,4 @@
+
 package com.commerzo.app.ui.screens
 
 import androidx.compose.animation.animateContentSize
@@ -77,11 +78,18 @@ fun GamesScreen() {
     var showPuzzleZone by remember { mutableStateOf(false) }
     var showBrainGames by remember { mutableStateOf(false) }
     var showOXBattle by remember { mutableStateOf(false) }
+    var showHexDuel by remember { mutableStateOf(false) }
 
     when {
         showOXBattle -> {
             OXBattleScreen(
                 onBack = { showOXBattle = false }
+            )
+        }
+
+        showHexDuel -> {
+            HexDuelScreen(
+                onBack = { showHexDuel = false }
             )
         }
 
@@ -150,6 +158,9 @@ fun GamesScreen() {
                         },
                         onOXClick = {
                             showOXBattle = true
+                        },
+                        onHexClick = {
+                            showHexDuel = true
                         }
                     )
                 } else {
@@ -171,7 +182,8 @@ private fun GamesHome(
     onQuizClick: () -> Unit,
     onPuzzleClick: () -> Unit,
     onBrainClick: () -> Unit,
-    onOXClick: () -> Unit
+    onOXClick: () -> Unit,
+    onHexClick: () -> Unit
 ) {
     LazyColumn(
         modifier = modifier
@@ -255,6 +267,21 @@ private fun GamesHome(
                     )
                 },
                 onClick = onOXClick
+            )
+        }
+
+        item {
+            GameMenuCard(
+                title = "Hex Duel",
+                subtitle = "Connect your sides • Strategy vs Computer or 2 Players",
+                icon = {
+                    Text(
+                        "⬡",
+                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.headlineMedium
+                    )
+                },
+                onClick = onHexClick
             )
         }
 
