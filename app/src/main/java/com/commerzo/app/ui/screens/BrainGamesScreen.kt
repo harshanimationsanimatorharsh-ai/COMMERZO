@@ -39,10 +39,8 @@ fun BrainGamesScreen(onBack: () -> Unit) {
 
     var difficulty by remember { mutableStateOf(BrainDifficulty.EASY) }
     var round by remember { mutableIntStateOf(1) }
-
     var sequence by remember { mutableStateOf("") }
     var entered by remember { mutableStateOf("") }
-
     var started by remember { mutableStateOf(false) }
     var showing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -52,36 +50,43 @@ fun BrainGamesScreen(onBack: () -> Unit) {
     val paused = engine.isPaused
 
     fun startRound() {
+        val length = (difficulty.startLength + (round - 1) / 2)
+            .coerceAtMost(9)
+
         sequence = buildString {
-            val length = (difficulty.startLength + (round - 1) / 2)
-                .coerceAtMost(9)
             repeat(length) {
                 append(Random.nextInt(0, 10))
             }
         }
 
         entered = ""
-        showing = true
         message = ""
+        showing = true
     }
 
     fun restartGame() {
         round = 1
         started = true
+
         engine.start(
             questionCount = BRAIN_ROUNDS,
             sessionOptions = GameSessionOptions(
                 stopwatchEnabled = true,
-                countdownSeconds = difficulty.answerTime
+                countdownSeconds = null
             )
         )
+
         startRound()
     }
 
     LaunchedEffect(round, showing, started, paused, finished) {
         if (started && showing && !paused && !finished) {
             delay(difficulty.memorizeTime)
-            showing = false
+
+            if (!paused && !finished) {
+                showing = false
+                engine.beginCountdown(difficulty.answerTime)
+            }
         }
     }
 
@@ -144,7 +149,7 @@ fun BrainGamesScreen(onBack: () -> Unit) {
                     Column(Modifier.padding(18.dp)) {
                         Text("10 ROUNDS", fontWeight = FontWeight.Bold)
                         Text("Sequence gets longer as you progress.")
-                        Text("Each answer has a countdown.")
+                        Text("Answer countdown starts after memorization.")
                         Text("Pause and resume whenever needed.")
                     }
                 }
@@ -156,12 +161,10 @@ fun BrainGamesScreen(onBack: () -> Unit) {
                     Text("Start Brain Challenge")
                 }
             } else if (finished) {
-                itemResult@ run {
-                    GameSessionResultCard(
-                        summary = engine.summary("brain_games"),
-                        title = "CHALLENGE COMPLETED 🎉"
-                    )
-                }
+                GameSessionResultCard(
+                    summary = engine.summary("brain_games"),
+                    title = "CHALLENGE COMPLETED 🎉"
+                )
 
                 Button(
                     onClick = { restartGame() },
@@ -176,6 +179,7 @@ fun BrainGamesScreen(onBack: () -> Unit) {
                         started = false
                         showing = false
                         entered = ""
+                        round = 1
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -197,6 +201,7 @@ fun BrainGamesScreen(onBack: () -> Unit) {
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
+
                         Text("Your round progress is saved.")
 
                         Button(onClick = { engine.resume() }) {
@@ -227,9 +232,12 @@ fun BrainGamesScreen(onBack: () -> Unit) {
 
                 LinearProgressIndicator(
                     progress = {
-                        if (showing) 1f
-                        else (engine.remainingMillis ?: 0L) /
-                            (difficulty.answerTime * 1000f)
+                        if (showing) {
+                            1f
+                        } else {
+                            (engine.remainingMillis ?: 0L) /
+                                (difficulty.answerTime * 1000f)
+                        }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -323,9 +331,10 @@ fun BrainGamesScreen(onBack: () -> Unit) {
 
                         Button(
                             onClick = {
-                                val correct = entered == sequence
-                                engine.submitAnswer(correct)
-                                message = if (correct) {
+                                val isCorrect = entered == sequence
+                                engine.submitAnswer(isCorrect)
+
+                                message = if (isCorrect) {
                                     "Perfect memory! ✅"
                                 } else {
                                     "Incorrect. Correct sequence: $sequence"
@@ -340,20 +349,27 @@ fun BrainGamesScreen(onBack: () -> Unit) {
                 }
 
                 if (answered) {
+                    val feedback = if (message.isBlank()) {
+                        "Time up! Correct sequence: $sequence"
+                    } else {
+                        message
+                    }
+
                     Text(
-                        message,
+                        feedback,
                         fontWeight = FontWeight.Bold,
-                        color = if (entered == sequence)
+                        color = if (entered == sequence && message.isNotBlank()) {
                             MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        }
                     )
 
                     Button(
                         onClick = {
-                            if (round == BRAIN_ROUNDS) {
-                                engine.nextQuestion()
-                            } else {
-                                engine.nextQuestion()
+                            engine.nextQuestion()
+
+                            if (round < BRAIN_ROUNDS) {
                                 round++
                                 startRound()
                             }
@@ -361,9 +377,11 @@ fun BrainGamesScreen(onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            if (round == BRAIN_ROUNDS)
+                            if (round == BRAIN_ROUNDS) {
                                 "See Final Result"
-                            else "Next Round"
+                            } else {
+                                "Next Round"
+                            }
                         )
                     }
                 }
