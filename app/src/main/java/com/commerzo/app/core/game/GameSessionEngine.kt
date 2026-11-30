@@ -78,14 +78,22 @@ class GameSessionEngine {
         unattempted = 0
         elapsedMillis = 0L
 
-        remainingMillis = sessionOptions.countdownSeconds
-            ?.times(1000L)
+        remainingMillis = sessionOptions.countdownSeconds?.times(1000L)
 
         phase = if (questionCount == 0) {
             GamePhase.COMPLETED
         } else {
             GamePhase.RUNNING
         }
+    }
+
+    fun beginCountdown(seconds: Int): Boolean {
+        if (phase != GamePhase.RUNNING || seconds <= 0) {
+            return false
+        }
+
+        remainingMillis = seconds * 1000L
+        return true
     }
 
     fun pause() {
@@ -157,7 +165,8 @@ class GameSessionEngine {
     }
 
     fun finish() {
-        if (phase == GamePhase.IDLE ||
+        if (
+            phase == GamePhase.IDLE ||
             phase == GamePhase.COMPLETED
         ) return
 
