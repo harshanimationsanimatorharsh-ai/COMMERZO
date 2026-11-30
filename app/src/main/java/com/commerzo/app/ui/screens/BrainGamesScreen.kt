@@ -9,6 +9,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.commerzo.app.core.game.GamePhase
+import com.commerzo.app.core.game.GameSessionEngine
+import com.commerzo.app.core.game.GameSessionOptions
+import com.commerzo.app.core.game.GameSessionResultCard
+import com.commerzo.app.core.game.GameSessionTicker
+import com.commerzo.app.core.game.GameSessionTimer
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
@@ -28,25 +34,22 @@ private const val BRAIN_ROUNDS = 10
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BrainGamesScreen(onBack: () -> Unit) {
-    var difficulty by remember { mutableStateOf(BrainDifficulty.EASY) }
+    val engine = remember { GameSessionEngine() }
+    GameSessionTicker(engine)
 
+    var difficulty by remember { mutableStateOf(BrainDifficulty.EASY) }
     var round by remember { mutableIntStateOf(1) }
-    var score by remember { mutableIntStateOf(0) }
-    var wrong by remember { mutableIntStateOf(0) }
-    var skipped by remember { mutableIntStateOf(0) }
 
     var sequence by remember { mutableStateOf("") }
     var entered by remember { mutableStateOf("") }
 
     var started by remember { mutableStateOf(false) }
     var showing by remember { mutableStateOf(false) }
-    var answered by remember { mutableStateOf(false) }
-    var paused by remember { mutableStateOf(false) }
-    var finished by remember { mutableStateOf(false) }
-
-    var secondsLeft by remember { mutableIntStateOf(20) }
-    var elapsedSeconds by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("") }
+
+    val answered = engine.phase == GamePhase.ANSWERED
+    val finished = engine.isFinished
+    val paused = engine.isPaused
 
     fun startRound() {
         sequence = buildString {
@@ -59,20 +62,19 @@ fun BrainGamesScreen(onBack: () -> Unit) {
 
         entered = ""
         showing = true
-        answered = false
-        paused = false
-        secondsLeft = difficulty.answerTime
         message = ""
     }
 
     fun restartGame() {
         round = 1
-        score = 0
-        wrong = 0
-        skipped = 0
-        elapsedSeconds = 0
         started = true
-        finished = false
+        engine.start(
+            questionCount = BRAIN_ROUNDS,
+            sessionOptions = GameSessionOptions(
+                stopwatchEnabled = true,
+                countdownSeconds = difficulty.answerTime
+            )
+        )
         startRound()
     }
 
@@ -80,30 +82,6 @@ fun BrainGamesScreen(onBack: () -> Unit) {
         if (started && showing && !paused && !finished) {
             delay(difficulty.memorizeTime)
             showing = false
-        }
-    }
-
-    LaunchedEffect(round, showing, paused, answered, finished, started) {
-        if (!started || showing || paused || answered || finished) {
-            return@LaunchedEffect
-        }
-
-        while (secondsLeft > 0 && !paused && !answered && !finished) {
-            delay(1000)
-            secondsLeft--
-        }
-
-        if (secondsLeft == 0 && !answered && !paused && !finished) {
-            skipped++
-            answered = true
-            message = "Time up! Correct sequence: $sequence"
-        }
-    }
-
-    LaunchedEffect(started, paused, finished) {
-        while (started && !paused && !finished) {
-            delay(1000)
-            elapsedSeconds++
         }
     }
 
@@ -120,8 +98,14 @@ fun BrainGamesScreen(onBack: () -> Unit) {
                 },
                 actions = {
                     if (started && !finished) {
-                        TextButton(onClick = { paused = !paused }) {
-                            Text(if (paused) "Resume" else "Pause")
+                        if (paused) {
+                            TextButton(onClick = { engine.resume() }) {
+                                Text("Resume")
+                            }
+                        } else if (!answered) {
+                            TextButton(onClick = { engine.pause() }) {
+                                Text("Pause")
+                            }
                         }
                     }
                 }
@@ -172,41 +156,11 @@ fun BrainGamesScreen(onBack: () -> Unit) {
                     Text("Start Brain Challenge")
                 }
             } else if (finished) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                itemResult@ run {
+                    GameSessionResultCard(
+                        summary = engine.summary("brain_games"),
+                        title = "CHALLENGE COMPLETED 🎉"
                     )
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            "CHALLENGE COMPLETED 🎉",
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Text(
-                            "$score / $BRAIN_ROUNDS",
-                            style = MaterialTheme.typography.displayMedium,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-
-                        Text("Correct: $score")
-                        Text("Wrong: $wrong")
-                        Text("Skipped: $skipped")
-                        Text("Time taken: ${elapsedSeconds}s")
-
-                        Text(
-                            "Accuracy: ${score * 100 / BRAIN_ROUNDS}%",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
                 }
 
                 Button(
@@ -218,8 +172,10 @@ fun BrainGamesScreen(onBack: () -> Unit) {
 
                 OutlinedButton(
                     onClick = {
+                        engine.reset()
                         started = false
-                        finished = false
+                        showing = false
+                        entered = ""
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -241,10 +197,9 @@ fun BrainGamesScreen(onBack: () -> Unit) {
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
-
                         Text("Your round progress is saved.")
 
-                        Button(onClick = { paused = false }) {
+                        Button(onClick = { engine.resume() }) {
                             Text("Resume")
                         }
                     }
@@ -256,12 +211,25 @@ fun BrainGamesScreen(onBack: () -> Unit) {
                     fontWeight = FontWeight.Bold
                 )
 
-                Text("Score: $score  •  Time: ${elapsedSeconds}s")
+                Text("Score: ${engine.score}")
+
+                if (!showing) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Answer time")
+                        GameSessionTimer(engine)
+                    }
+                } else {
+                    Text("Total time: ${engine.elapsedMillis / 1000L}s")
+                }
 
                 LinearProgressIndicator(
                     progress = {
                         if (showing) 1f
-                        else secondsLeft / difficulty.answerTime.toFloat()
+                        else (engine.remainingMillis ?: 0L) /
+                            (difficulty.answerTime * 1000f)
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -298,7 +266,9 @@ fun BrainGamesScreen(onBack: () -> Unit) {
 
                         Text(
                             if (showing) "Remember the exact order."
-                            else "Time left: ${secondsLeft}s"
+                            else "Time left: ${
+                                (engine.remainingMillis ?: 0L) / 1000L
+                            }s"
                         )
                     }
                 }
@@ -353,14 +323,12 @@ fun BrainGamesScreen(onBack: () -> Unit) {
 
                         Button(
                             onClick = {
-                                answered = true
-
-                                if (entered == sequence) {
-                                    score++
-                                    message = "Perfect memory! ✅"
+                                val correct = entered == sequence
+                                engine.submitAnswer(correct)
+                                message = if (correct) {
+                                    "Perfect memory! ✅"
                                 } else {
-                                    wrong++
-                                    message = "Incorrect. Correct sequence: $sequence"
+                                    "Incorrect. Correct sequence: $sequence"
                                 }
                             },
                             enabled = entered.length == sequence.length,
@@ -383,8 +351,9 @@ fun BrainGamesScreen(onBack: () -> Unit) {
                     Button(
                         onClick = {
                             if (round == BRAIN_ROUNDS) {
-                                finished = true
+                                engine.nextQuestion()
                             } else {
+                                engine.nextQuestion()
                                 round++
                                 startRound()
                             }
