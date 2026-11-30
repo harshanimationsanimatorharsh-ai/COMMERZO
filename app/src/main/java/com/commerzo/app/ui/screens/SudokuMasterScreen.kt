@@ -289,11 +289,11 @@ fun SudokuMasterScreen(
                                             MaterialTheme.colorScheme.surface
                                     }
 
-                                    val thickSeparator =
-                                        (col + 1) % boxSize == 0 &&
-                                            col != boardSize - 1 ||
-                                        (row + 1) % boxSize == 0 &&
-                                            row != boardSize - 1
+                                    val thickRight = (col + 1) % boxSize == 0 &&
+    col != boardSize - 1
+
+val thickBottom = (row + 1) % boxSize == 0 &&
+    row != boardSize - 1
 
                                     Box(
                                         modifier = Modifier
