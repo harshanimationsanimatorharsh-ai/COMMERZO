@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -37,11 +38,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import kotlin.random.Random
 
 private enum class MazeDifficulty(val size: Int) {
     EASY(5),
@@ -76,7 +79,6 @@ private fun generateMaze(size: Int): List<List<MazeCell>> {
 
     while (stack.isNotEmpty()) {
         val current = stack.last()
-
         val neighbors = mutableListOf<Pair<MazeCell, MazeDirection>>()
 
         if (current.row > 0) {
@@ -133,9 +135,7 @@ private fun generateMaze(size: Int): List<List<MazeCell>> {
 }
 
 @Composable
-fun MazeMasterScreen(
-    onBack: () -> Unit
-) {
+fun MazeMasterScreen(onBack: () -> Unit) {
     var difficulty by remember {
         mutableStateOf(MazeDifficulty.EASY)
     }
@@ -228,7 +228,6 @@ fun MazeMasterScreen(
             )
         }
     ) { padding ->
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -237,7 +236,6 @@ fun MazeMasterScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(
@@ -245,15 +243,12 @@ fun MazeMasterScreen(
                 ),
                 shape = RoundedCornerShape(18.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(14.dp)
-                ) {
+                Column(Modifier.padding(14.dp)) {
                     Text(
                         "FIND YOUR WAY OUT",
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
                     )
-
                     Text(
                         "Navigate through the maze and reach the green exit."
                     )
@@ -304,7 +299,6 @@ fun MazeMasterScreen(
                     },
                     label = "mazePause"
                 ) { isPaused ->
-
                     if (isPaused) {
                         Card {
                             Column(
@@ -326,9 +320,7 @@ fun MazeMasterScreen(
                             playerRow = playerRow,
                             playerCol = playerCol,
                             completed = completed,
-                            onSwipe = { direction ->
-                                move(direction)
-                            }
+                            onSwipe = { direction -> move(direction) }
                         )
                     }
                 }
@@ -394,8 +386,7 @@ private fun MazeBoard(
     completed: Boolean,
     onSwipe: (MazeDirection) -> Unit
 ) {
-    val size = maze.size
-
+    val gridSize = maze.size
     val wallColor = MaterialTheme.colorScheme.onSurface
     val floorColor = MaterialTheme.colorScheme.surfaceVariant
     val playerColor = Color(0xFF2878E8)
@@ -435,102 +426,91 @@ private fun MazeBoard(
                 )
             }
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            for (row in 0 until size) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                ) {
-                    for (col in 0 until size) {
-                        val cell = maze[row][col]
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val cellWidth = size.width / gridSize
+            val cellHeight = size.height / gridSize
+            val wallThickness = 2.2.dp.toPx()
 
-                        val isPlayer =
-                            row == playerRow && col == playerCol
+            drawRect(color = floorColor)
 
-                        val isExit =
-                            row == size - 1 && col == size - 1
+            // Exit cell background.
+            drawRect(
+                color = exitColor.copy(alpha = 0.18f),
+                topLeft = Offset(
+                    (gridSize - 1) * cellWidth,
+                    (gridSize - 1) * cellHeight
+                ),
+                size = Size(cellWidth, cellHeight)
+            )
 
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxSize()
-                                .background(
-                                    when {
-                                        isPlayer -> playerColor.copy(alpha = 0.15f)
-                                        isExit -> exitColor.copy(alpha = 0.20f)
-                                        else -> floorColor
-                                    }
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (isPlayer) {
-                                Text(
-                                    "●",
-                                    color = playerColor,
-                                    fontSize = if (size == 15) {
-                                        MaterialTheme.typography.bodySmall.fontSize
-                                    } else {
-                                        MaterialTheme.typography.titleMedium.fontSize
-                                    }
-                                )
-                            } else if (isExit) {
-                                Text(
-                                    "★",
-                                    color = exitColor,
-                                    fontSize = MaterialTheme.typography.titleMedium.fontSize
-                                )
-                            }
+            // Draw each cell's actual thin walls.
+            for (row in 0 until gridSize) {
+                for (col in 0 until gridSize) {
+                    val cell = maze[row][col]
 
-                            // Draw maze walls.
-                            Column(
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .weight(1f)
-                                        .background(
-                                            if (cell.top) wallColor else Color.Transparent
-                                        )
-                                )
+                    val left = col * cellWidth
+                    val top = row * cellHeight
+                    val right = left + cellWidth
+                    val bottom = top + cellHeight
 
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .weight(1f)
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .weight(1f)
-                                            .fillMaxSize()
-                                            .background(
-                                                if (cell.left) wallColor else Color.Transparent
-                                            )
-                                    )
-                                    Box(
-                                        Modifier
-                                            .weight(1f)
-                                            .fillMaxSize()
-                                            .background(
-                                                if (cell.right) wallColor else Color.Transparent
-                                            )
-                                    )
-                                }
+                    if (cell.top) {
+                        drawLine(
+                            color = wallColor,
+                            start = Offset(left, top),
+                            end = Offset(right, top),
+                            strokeWidth = wallThickness
+                        )
+                    }
 
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .weight(1f)
-                                        .background(
-                                            if (cell.bottom) wallColor else Color.Transparent
-                                        )
-                                )
-                            }
-                        }
+                    if (cell.right) {
+                        drawLine(
+                            color = wallColor,
+                            start = Offset(right, top),
+                            end = Offset(right, bottom),
+                            strokeWidth = wallThickness
+                        )
+                    }
+
+                    if (cell.bottom) {
+                        drawLine(
+                            color = wallColor,
+                            start = Offset(left, bottom),
+                            end = Offset(right, bottom),
+                            strokeWidth = wallThickness
+                        )
+                    }
+
+                    if (cell.left) {
+                        drawLine(
+                            color = wallColor,
+                            start = Offset(left, top),
+                            end = Offset(left, bottom),
+                            strokeWidth = wallThickness
+                        )
                     }
                 }
             }
+
+            // Exit marker.
+            drawCircle(
+                color = exitColor,
+                radius = cellWidth.coerceAtMost(cellHeight) * 0.25f,
+                center = Offset(
+                    (gridSize - 0.5f) * cellWidth,
+                    (gridSize - 0.5f) * cellHeight
+                ),
+                style = Stroke(width = wallThickness * 1.5f)
+            )
+
+            // Player marker.
+            drawCircle(
+                color = playerColor,
+                radius = cellWidth.coerceAtMost(cellHeight) * 0.27f,
+                center = Offset(
+                    (playerCol + 0.5f) * cellWidth,
+                    (playerRow + 0.5f) * cellHeight
+                )
+            )
         }
     }
 }
@@ -550,10 +530,7 @@ private fun MazeStat(
             modifier = Modifier.padding(9.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(
-                title,
-                style = MaterialTheme.typography.labelSmall
-            )
+            Text(title, style = MaterialTheme.typography.labelSmall)
             Text(
                 value,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
