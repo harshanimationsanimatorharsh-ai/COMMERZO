@@ -10,7 +10,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -55,11 +54,15 @@ fun StudyResourcesScreen(
         listOf(
             StudyResourceCategory.NOTES,
             StudyResourceCategory.MODEL_PAPER,
-            StudyResourceCategory.SAMPLE_PAPER
+            StudyResourceCategory.SAMPLE_PAPER,
+            StudyResourceCategory.PREVIOUS_YEAR_PAPER,
+            StudyResourceCategory.PRACTICE,
+            StudyResourceCategory.MOCK_TEST
         )
     } else {
         listOf(
             StudyResourceCategory.NOTES,
+            StudyResourceCategory.PRACTICE,
             StudyResourceCategory.MOCK_TEST
         )
     }
@@ -204,6 +207,9 @@ fun StudyResourcesScreen(
                             StudyResourceCategory.NOTES -> "Notes"
                             StudyResourceCategory.MODEL_PAPER -> "Model Papers"
                             StudyResourceCategory.SAMPLE_PAPER -> "Sample Papers"
+                            StudyResourceCategory.PREVIOUS_YEAR_PAPER ->
+                                "Previous Year Papers"
+                            StudyResourceCategory.PRACTICE -> "Practice"
                             StudyResourceCategory.MOCK_TEST -> "Mock Tests"
                         }
 
