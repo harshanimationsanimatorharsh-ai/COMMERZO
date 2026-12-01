@@ -1,9 +1,12 @@
+
 package com.commerzo.app.data.repository.content
 
 enum class StudyResourceCategory {
     NOTES,
     MODEL_PAPER,
     SAMPLE_PAPER,
+    PREVIOUS_YEAR_PAPER,
+    PRACTICE,
     MOCK_TEST
 }
 
@@ -94,8 +97,12 @@ object StudyResourceCatalog {
                         StudyResourceCategory.NOTES
 
                     StudyResourceCategory.MODEL_PAPER,
-                    StudyResourceCategory.SAMPLE_PAPER ->
+                    StudyResourceCategory.SAMPLE_PAPER,
+                    StudyResourceCategory.PREVIOUS_YEAR_PAPER ->
                         StudyResourceCategory.MOCK_TEST
+
+                    StudyResourceCategory.PRACTICE ->
+                        StudyResourceCategory.PRACTICE
 
                     StudyResourceCategory.MOCK_TEST ->
                         StudyResourceCategory.MOCK_TEST
