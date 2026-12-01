@@ -2,116 +2,72 @@
 package com.commerzo.app.ui.screens
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Quiz
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.WorkspacePremium
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-
-private data class StudyResourceItem(
-    val title: String,
-    val description: String,
-    val icon: ImageVector
-)
+import com.commerzo.app.data.repository.content.StudyResourceCatalog
+import com.commerzo.app.data.repository.content.StudyResourceCategory
+import com.commerzo.app.data.repository.content.StudyResourceDocument
+import com.commerzo.app.ui.components.CommerzoContentBranding
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudyResourcesScreen(
     onBack: () -> Unit
 ) {
-    val boards = listOf("MP Board", "CBSE")
-    val classes = listOf("Class 11", "Class 12")
-    val subjects = listOf(
-        "Accountancy",
-        "Business Studies",
-        "Economics",
-        "Mathematics",
-        "English",
-        "Hindi"
-    )
-
-    val resources = listOf(
-        StudyResourceItem(
-            "Notes",
-            "Chapter-wise study notes",
-            Icons.Default.MenuBook
-        ),
-        StudyResourceItem(
-            "Previous Year Papers",
-            "Previous examination papers",
-            Icons.Default.Description
-        ),
-        StudyResourceItem(
-            "Marking Scheme",
-            "Marks distribution and answer guidelines",
-            Icons.Default.WorkspacePremium
-        ),
-        StudyResourceItem(
-            "Sample Papers",
-            "Practice papers for exam preparation",
-            Icons.Default.School
-        ),
-        StudyResourceItem(
-            "Important Questions",
-            "Important chapter-wise questions",
-            Icons.Default.Quiz
-        ),
-        StudyResourceItem(
-            "Syllabus",
-            "Subject-wise syllabus and chapters",
-            Icons.Default.Book
-        )
-    )
-
-    var selectedBoard by remember { mutableStateOf("MP Board") }
-    var selectedClass by remember { mutableStateOf("Class 12") }
-    var selectedSubject by remember { mutableStateOf("Accountancy") }
+    var selectedBoard by remember { mutableStateOf("mp_board") }
+    var selectedClass by remember { mutableStateOf("class_12") }
+    var selectedSubject by remember { mutableStateOf("accountancy") }
+    var selectedCategory by remember { mutableStateOf<StudyResourceCategory?>(null) }
+    var selectedDocument by remember { mutableStateOf<StudyResourceDocument?>(null) }
     var searchQuery by remember { mutableStateOf("") }
-    var expandedMenu by remember { mutableStateOf("") }
-    var selectedResource by remember { mutableStateOf("") }
+    var boardMenu by remember { mutableStateOf(false) }
+    var subjectMenu by remember { mutableStateOf(false) }
 
-    val filteredResources = resources.filter {
-        it.title.contains(searchQuery, ignoreCase = true) ||
-            it.description.contains(searchQuery, ignoreCase = true)
+    val subjects = listOf(
+        "accountancy" to "Accountancy",
+        "business_studies" to "Business Studies",
+        "economics" to "Economics",
+        "mathematics" to "Mathematics",
+        "english" to "English",
+        "hindi" to "Hindi"
+    )
+
+    val documents = StudyResourceCatalog.getDocuments(
+        boardId = selectedBoard,
+        classId = selectedClass,
+        subjectId = selectedSubject
+    )
+
+    val categories = if (selectedBoard == "mp_board") {
+        listOf(
+            StudyResourceCategory.NOTES,
+            StudyResourceCategory.MODEL_PAPER,
+            StudyResourceCategory.SAMPLE_PAPER
+        )
+    } else {
+        listOf(
+            StudyResourceCategory.NOTES,
+            StudyResourceCategory.MOCK_TEST
+        )
+    }
+
+    val visibleDocuments = documents.filter { document ->
+        (selectedCategory == null || document.category == selectedCategory) &&
+            (document.title.contains(searchQuery, true) ||
+                document.subjectName.contains(searchQuery, true))
     }
 
     Scaffold(
@@ -119,36 +75,27 @@ fun StudyResourcesScreen(
             TopAppBar(
                 title = {
                     Column {
+                        Text("Study Resources", fontWeight = FontWeight.Bold)
                         Text(
-                            text = "Study Resources",
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = "Your exam preparation hub",
-                            style = MaterialTheme.typography.bodySmall
+                            "COMMERZO Learning Library",
+                            style = MaterialTheme.typography.labelSmall
                         )
                     }
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back"
-                        )
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
+                }
             )
         }
-    ) { innerPadding ->
+    ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
                 Card(
@@ -158,94 +105,119 @@ fun StudyResourcesScreen(
                         containerColor = MaterialTheme.colorScheme.primaryContainer
                     )
                 ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                    Column(Modifier.padding(18.dp)) {
                         Text(
-                            text = "Study smarter. Score better.",
+                            "Learn. Practice. Score.",
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Find notes, papers and exam resources in one place.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            "Class 12 study material for MP Board and CBSE.",
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     }
                 }
             }
 
             item {
+                Text("Select Board", fontWeight = FontWeight.SemiBold)
+                Box {
+                    OutlinedButton(
+                        onClick = { boardMenu = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (selectedBoard == "mp_board") "MP Board" else "CBSE"
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = boardMenu,
+                        onDismissRequest = { boardMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("MP Board") },
+                            onClick = {
+                                selectedBoard = "mp_board"
+                                selectedCategory = null
+                                selectedDocument = null
+                                boardMenu = false
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("CBSE") },
+                            onClick = {
+                                selectedBoard = "cbse"
+                                selectedCategory = null
+                                selectedDocument = null
+                                boardMenu = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            item {
+                Text("Class 12", fontWeight = FontWeight.SemiBold)
                 Text(
-                    text = "Choose your syllabus",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    "Class selection is fixed to Class 12 for this library.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             item {
-                SelectionDropdown(
-                    label = "Board",
-                    selectedValue = selectedBoard,
-                    options = boards,
-                    expanded = expandedMenu == "board",
-                    onExpand = {
-                        expandedMenu =
-                            if (expandedMenu == "board") "" else "board"
-                    },
-                    onDismiss = { expandedMenu = "" },
-                    onSelect = {
-                        selectedBoard = it
-                        expandedMenu = ""
+                Text("Select Subject", fontWeight = FontWeight.SemiBold)
+                Box {
+                    OutlinedButton(
+                        onClick = { subjectMenu = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            subjects.firstOrNull { it.first == selectedSubject }?.second
+                                ?: "Select Subject"
+                        )
                     }
-                )
-            }
-
-            item {
-                SelectionDropdown(
-                    label = "Class",
-                    selectedValue = selectedClass,
-                    options = classes,
-                    expanded = expandedMenu == "class",
-                    onExpand = {
-                        expandedMenu =
-                            if (expandedMenu == "class") "" else "class"
-                    },
-                    onDismiss = { expandedMenu = "" },
-                    onSelect = {
-                        selectedClass = it
-                        expandedMenu = ""
+                    DropdownMenu(
+                        expanded = subjectMenu,
+                        onDismissRequest = { subjectMenu = false }
+                    ) {
+                        subjects.forEach { subject ->
+                            DropdownMenuItem(
+                                text = { Text(subject.second) },
+                                onClick = {
+                                    selectedSubject = subject.first
+                                    selectedCategory = null
+                                    selectedDocument = null
+                                    subjectMenu = false
+                                }
+                            )
+                        }
                     }
-                )
+                }
             }
 
             item {
-                SelectionDropdown(
-                    label = "Subject",
-                    selectedValue = selectedSubject,
-                    options = subjects,
-                    expanded = expandedMenu == "subject",
-                    onExpand = {
-                        expandedMenu =
-                            if (expandedMenu == "subject") "" else "subject"
-                    },
-                    onDismiss = { expandedMenu = "" },
-                    onSelect = {
-                        selectedSubject = it
-                        expandedMenu = ""
+                Text("Resource Categories", fontWeight = FontWeight.Bold)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    categories.forEach { category ->
+                        val label = when (category) {
+                            StudyResourceCategory.NOTES -> "Notes"
+                            StudyResourceCategory.MODEL_PAPER -> "Model Papers"
+                            StudyResourceCategory.SAMPLE_PAPER -> "Sample Papers"
+                            StudyResourceCategory.MOCK_TEST -> "Mock Tests"
+                        }
+
+                        FilterChip(
+                            selected = selectedCategory == category,
+                            onClick = {
+                                selectedCategory =
+                                    if (selectedCategory == category) null else category
+                                selectedDocument = null
+                            },
+                            label = { Text(label) }
+                        )
                     }
-                )
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Explore resources",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
+                }
             }
 
             item {
@@ -253,165 +225,102 @@ fun StudyResourcesScreen(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Search study material") },
                     singleLine = true,
-                    label = { Text("Search resources") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Search"
-                        )
-                    },
                     shape = RoundedCornerShape(14.dp)
                 )
             }
 
-            items(filteredResources) { resource ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            selectedResource = resource.title
-                        },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Row(
+            item {
+                Text("Available Resources", fontWeight = FontWeight.Bold)
+            }
+
+            if (visibleDocuments.isEmpty()) {
+                item {
+                    Text(
+                        "No verified resource is available in this category yet.",
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            items(visibleDocuments, key = { it.id + it.boardId }) { document ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { selectedDocument = document },
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Icon(
-                            imageVector = resource.icon,
+                            imageVector = if (
+                                document.category == StudyResourceCategory.NOTES
+                            ) Icons.Default.MenuBook else Icons.Default.Description,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
                         )
-
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
+                        Column(Modifier.weight(1f)) {
                             Text(
-                                text = resource.title,
-                                style = MaterialTheme.typography.titleMedium,
+                                document.title,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = resource.description,
+                                document.subjectName,
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
-
                         Text(
-                            text = "View",
+                            "Open",
                             color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.labelLarge
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
             }
 
-            if (filteredResources.isEmpty()) {
-                item {
-                    Text(
-                        text = "No matching resources found.",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
-            }
-
-            if (selectedResource.isNotEmpty()) {
-                item {
+            selectedDocument?.let { document ->
+                item(key = "selected_${document.id}") {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = RoundedCornerShape(18.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        CommerzoContentBranding(
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                text = selectedResource,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Resources for $selectedBoard • $selectedClass • $selectedSubject",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Text(
-                                text = "Study content will appear here once the resource library is connected.",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
+                            Column(
+                                modifier = Modifier.padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    document.title,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    "${if (selectedBoard == "mp_board") "MP Board" else "CBSE"} • Class 12 • ${document.subjectName}",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                HorizontalDivider()
+                                Text(
+                                    "Content is being prepared and verified for the COMMERZO library.",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                Text(
+                                    "Unclear OCR text and damaged questions will be checked before publishing.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SelectionDropdown(
-    label: String,
-    selectedValue: String,
-    options: List<String>,
-    expanded: Boolean,
-    onExpand: () -> Unit,
-    onDismiss: () -> Unit,
-    onSelect: (String) -> Unit
-) {
-    Column {
-        Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onExpand),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 15.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = selectedValue,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-                Text(
-                    text = if (expanded) "▲" else "▼",
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = onDismiss,
-            modifier = Modifier.fillMaxWidth(0.85f)
-        ) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(option) },
-                    onClick = { onSelect(option) }
-                )
             }
         }
     }
