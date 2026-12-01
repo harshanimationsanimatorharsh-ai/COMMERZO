@@ -1,16 +1,9 @@
+
 package com.commerzo.app.data.repository.content
 
 import com.commerzo.app.data.model.content.ContentModule
 import com.commerzo.app.data.model.content.ContentModuleType
 
-/**
- * Creates the top-level COMMERZO content modules
- * for a selected board and class.
- *
- * Modules are kept separate from curriculum chapters
- * so that Previous Year Papers, Sample Papers and
- * Test Series can evolve independently.
- */
 object ContentModuleFactory {
 
     fun createModules(
@@ -18,7 +11,9 @@ object ContentModuleFactory {
         classId: String
     ): List<ContentModule> {
 
-        return listOf(
+        val isCbse = boardId == "cbse"
+
+        val modules = mutableListOf(
 
             ContentModule(
                 id = "learning_content",
@@ -26,7 +21,7 @@ object ContentModuleFactory {
                 title = "Learning Content",
                 boardId = boardId,
                 classId = classId,
-                description = "MCQs, Notes and PDFs"
+                description = "Notes, MCQs and Practice"
             ),
 
             ContentModule(
@@ -50,11 +45,24 @@ object ContentModuleFactory {
             ContentModule(
                 id = "test_series",
                 type = ContentModuleType.TEST_SERIES,
-                title = "Test Series",
+                title = if (isCbse) "Mock Tests" else "Test Series",
                 boardId = boardId,
                 classId = classId,
-                description = "Practice and test series"
+                description = if (isCbse) {
+                    "Model papers, sample papers, previous papers and mock tests"
+                } else {
+                    "Practice and test series"
+                }
             )
         )
+
+        return if (isCbse) {
+            modules.filter { module ->
+                module.type == ContentModuleType.LEARNING_CONTENT ||
+                    module.type == ContentModuleType.TEST_SERIES
+            }
+        } else {
+            modules
+        }
     }
 }
