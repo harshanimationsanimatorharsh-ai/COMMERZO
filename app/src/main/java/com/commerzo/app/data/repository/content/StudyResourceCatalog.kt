@@ -3,7 +3,8 @@ package com.commerzo.app.data.repository.content
 enum class StudyResourceCategory {
     NOTES,
     MODEL_PAPER,
-    SAMPLE_PAPER
+    SAMPLE_PAPER,
+    MOCK_TEST
 }
 
 data class StudyResourceDocument(
@@ -12,20 +13,21 @@ data class StudyResourceDocument(
     val subjectId: String,
     val subjectName: String,
     val category: StudyResourceCategory,
-    val boardId: String = "mp_board",
+    val boardId: String,
     val classId: String = "class_12"
 )
 
 object StudyResourceCatalog {
 
-    val documents = listOf(
+    private val sourceDocuments = listOf(
 
         StudyResourceDocument(
             id = "accountancy_partnership_notes",
             title = "Partnership Notes",
             subjectId = "accountancy",
             subjectName = "Accountancy",
-            category = StudyResourceCategory.NOTES
+            category = StudyResourceCategory.NOTES,
+            boardId = "mp_board"
         ),
 
         StudyResourceDocument(
@@ -33,7 +35,8 @@ object StudyResourceCatalog {
             title = "Hindi Model Paper 2027",
             subjectId = "hindi",
             subjectName = "Hindi",
-            category = StudyResourceCategory.MODEL_PAPER
+            category = StudyResourceCategory.MODEL_PAPER,
+            boardId = "mp_board"
         ),
 
         StudyResourceDocument(
@@ -41,7 +44,8 @@ object StudyResourceCatalog {
             title = "English Model Paper 2027",
             subjectId = "english",
             subjectName = "English",
-            category = StudyResourceCategory.MODEL_PAPER
+            category = StudyResourceCategory.MODEL_PAPER,
+            boardId = "mp_board"
         ),
 
         StudyResourceDocument(
@@ -49,7 +53,8 @@ object StudyResourceCatalog {
             title = "Higher Mathematics Model Paper 2027",
             subjectId = "mathematics",
             subjectName = "Mathematics",
-            category = StudyResourceCategory.MODEL_PAPER
+            category = StudyResourceCategory.MODEL_PAPER,
+            boardId = "mp_board"
         ),
 
         StudyResourceDocument(
@@ -57,7 +62,8 @@ object StudyResourceCatalog {
             title = "Business Studies Model Paper 2027",
             subjectId = "business_studies",
             subjectName = "Business Studies",
-            category = StudyResourceCategory.MODEL_PAPER
+            category = StudyResourceCategory.MODEL_PAPER,
+            boardId = "mp_board"
         ),
 
         StudyResourceDocument(
@@ -65,7 +71,8 @@ object StudyResourceCatalog {
             title = "Accountancy Sample Paper",
             subjectId = "accountancy",
             subjectName = "Accountancy",
-            category = StudyResourceCategory.SAMPLE_PAPER
+            category = StudyResourceCategory.SAMPLE_PAPER,
+            boardId = "mp_board"
         ),
 
         StudyResourceDocument(
@@ -73,7 +80,40 @@ object StudyResourceCatalog {
             title = "Economics Sample Paper",
             subjectId = "economics",
             subjectName = "Economics",
-            category = StudyResourceCategory.SAMPLE_PAPER
+            category = StudyResourceCategory.SAMPLE_PAPER,
+            boardId = "mp_board"
         )
     )
+
+    val documents: List<StudyResourceDocument> =
+        sourceDocuments + sourceDocuments.map { document ->
+
+            document.copy(
+                category = when (document.category) {
+                    StudyResourceCategory.NOTES ->
+                        StudyResourceCategory.NOTES
+
+                    StudyResourceCategory.MODEL_PAPER,
+                    StudyResourceCategory.SAMPLE_PAPER ->
+                        StudyResourceCategory.MOCK_TEST
+
+                    StudyResourceCategory.MOCK_TEST ->
+                        StudyResourceCategory.MOCK_TEST
+                },
+                boardId = "cbse"
+            )
+        }
+
+    fun getDocuments(
+        boardId: String,
+        classId: String,
+        subjectId: String? = null
+    ): List<StudyResourceDocument> {
+
+        return documents.filter { document ->
+            document.boardId == boardId &&
+                document.classId == classId &&
+                (subjectId == null || document.subjectId == subjectId)
+        }
+    }
 }
