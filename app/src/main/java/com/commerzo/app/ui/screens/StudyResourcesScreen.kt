@@ -23,9 +23,7 @@ import com.commerzo.app.ui.components.CommerzoContentBranding
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun StudyResourcesScreen(
-    onBack: () -> Unit
-) {
+fun StudyResourcesScreen(onBack: () -> Unit) {
     var selectedBoard by remember { mutableStateOf("mp_board") }
     var selectedClass by remember { mutableStateOf("class_12") }
     var selectedSubject by remember { mutableStateOf("accountancy") }
@@ -57,13 +55,17 @@ fun StudyResourcesScreen(
             StudyResourceCategory.SAMPLE_PAPER,
             StudyResourceCategory.PREVIOUS_YEAR_PAPER,
             StudyResourceCategory.PRACTICE,
-            StudyResourceCategory.MOCK_TEST
+            StudyResourceCategory.MOCK_TEST,
+            StudyResourceCategory.MIND_MAPS,
+            StudyResourceCategory.IMPORTANT_TOPICS
         )
     } else {
         listOf(
             StudyResourceCategory.NOTES,
             StudyResourceCategory.PRACTICE,
-            StudyResourceCategory.MOCK_TEST
+            StudyResourceCategory.MOCK_TEST,
+            StudyResourceCategory.MIND_MAPS,
+            StudyResourceCategory.IMPORTANT_TOPICS
         )
     }
 
@@ -72,6 +74,18 @@ fun StudyResourcesScreen(
             (document.title.contains(searchQuery, true) ||
                 document.subjectName.contains(searchQuery, true))
     }
+
+    fun categoryLabel(category: StudyResourceCategory): String =
+        when (category) {
+            StudyResourceCategory.NOTES -> "Notes"
+            StudyResourceCategory.MODEL_PAPER -> "Model Papers"
+            StudyResourceCategory.SAMPLE_PAPER -> "Sample Papers"
+            StudyResourceCategory.PREVIOUS_YEAR_PAPER -> "Previous Year Papers"
+            StudyResourceCategory.PRACTICE -> "Practice"
+            StudyResourceCategory.MOCK_TEST -> "Mock Tests"
+            StudyResourceCategory.MIND_MAPS -> "Mind Maps"
+            StudyResourceCategory.IMPORTANT_TOPICS -> "Important Topics"
+        }
 
     Scaffold(
         topBar = {
@@ -94,9 +108,7 @@ fun StudyResourcesScreen(
         }
     ) { padding ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding),
+            modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -129,9 +141,7 @@ fun StudyResourcesScreen(
                         onClick = { boardMenu = true },
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            if (selectedBoard == "mp_board") "MP Board" else "CBSE"
-                        )
+                        Text(if (selectedBoard == "mp_board") "MP Board" else "CBSE")
                     }
                     DropdownMenu(
                         expanded = boardMenu,
@@ -162,7 +172,7 @@ fun StudyResourcesScreen(
             item {
                 Text("Class 12", fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Class selection is fixed to Class 12 for this library.",
+                    "Class selection is fixed to Class 12.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -203,16 +213,6 @@ fun StudyResourcesScreen(
                 Text("Resource Categories", fontWeight = FontWeight.Bold)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     categories.forEach { category ->
-                        val label = when (category) {
-                            StudyResourceCategory.NOTES -> "Notes"
-                            StudyResourceCategory.MODEL_PAPER -> "Model Papers"
-                            StudyResourceCategory.SAMPLE_PAPER -> "Sample Papers"
-                            StudyResourceCategory.PREVIOUS_YEAR_PAPER ->
-                                "Previous Year Papers"
-                            StudyResourceCategory.PRACTICE -> "Practice"
-                            StudyResourceCategory.MOCK_TEST -> "Mock Tests"
-                        }
-
                         FilterChip(
                             selected = selectedCategory == category,
                             onClick = {
@@ -220,7 +220,7 @@ fun StudyResourcesScreen(
                                     if (selectedCategory == category) null else category
                                 selectedDocument = null
                             },
-                            label = { Text(label) }
+                            label = { Text(categoryLabel(category)) }
                         )
                     }
                 }
@@ -244,10 +244,8 @@ fun StudyResourcesScreen(
             if (visibleDocuments.isEmpty()) {
                 item {
                     Text(
-                        "No verified resource is available in this category yet.",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
+                        "No resource is available in this category yet. Content will appear here after verification.",
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -255,9 +253,9 @@ fun StudyResourcesScreen(
 
             items(visibleDocuments, key = { it.id + it.boardId }) { document ->
                 Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { selectedDocument = document },
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        selectedDocument = document
+                    },
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Row(
@@ -273,13 +271,15 @@ fun StudyResourcesScreen(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Column(Modifier.weight(1f)) {
-                            Text(
-                                document.title,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Text(document.title, fontWeight = FontWeight.SemiBold)
                             Text(
                                 document.subjectName,
                                 style = MaterialTheme.typography.bodySmall
+                            )
+                            Text(
+                                categoryLabel(document.category),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                         Text(
@@ -315,7 +315,16 @@ fun StudyResourcesScreen(
                                 )
                                 HorizontalDivider()
                                 Text(
-                                    "Content is being prepared and verified for the COMMERZO library.",
+                                    when (document.category) {
+                                        StudyResourceCategory.MIND_MAPS ->
+                                            "Chapter-wise and topic-wise mind maps will be published here after syllabus verification."
+
+                                        StudyResourceCategory.IMPORTANT_TOPICS ->
+                                            "Exam-focused topics, definitions, concepts, formulas, examples and diagrams will be published here after verification."
+
+                                        else ->
+                                            "Content is being prepared and verified for the COMMERZO library."
+                                    },
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                                 Text(
