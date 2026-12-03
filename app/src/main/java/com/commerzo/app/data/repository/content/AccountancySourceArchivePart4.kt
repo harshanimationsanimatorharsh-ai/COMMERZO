@@ -1,3 +1,4 @@
+package com.commerzo.app.data.repository.content
 /** COMMERZO source archive: Debentures, Financial Statements, Ratios and Cash Flow. Pages 114-163.
  * OCR is not fully proofread. Do not display to students until page-level verification.
  */
