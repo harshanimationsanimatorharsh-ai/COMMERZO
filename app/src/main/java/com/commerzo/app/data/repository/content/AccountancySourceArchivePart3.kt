@@ -1,3 +1,4 @@
+package com.commerzo.app.data.repository.content
 /** COMMERZO source archive: Dissolution and Share Capital. Pages 75-113.
  * OCR is not fully proofread. Do not display to students until page-level verification.
  */
