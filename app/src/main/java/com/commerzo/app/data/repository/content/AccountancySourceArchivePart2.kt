@@ -1,3 +1,4 @@
+package com.commerzo.app.data.repository.content
 /** COMMERZO source archive: Reconstitution and Retirement/Death. Pages 37-74.
  * OCR is not fully proofread. Do not display to students until page-level verification.
  */
