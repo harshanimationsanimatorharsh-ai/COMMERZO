@@ -20,7 +20,9 @@ data class StudyResourceDocument(
     val subjectName: String,
     val category: StudyResourceCategory,
     val boardId: String,
-    val classId: String = "class_12"
+    val classId: String = "class_12",
+    val assetPath: String? = null,
+    val fileName: String? = null
 )
 
 object StudyResourceCatalog {
@@ -34,7 +36,11 @@ object StudyResourceCatalog {
         "hindi" to "Hindi"
     )
 
+    private const val ACCOUNTANCY_ASSET_DIR =
+        "commerzo_content/accountancy"
+
     private val sourceDocuments = buildList {
+
         add(
             StudyResourceDocument(
                 id = "accountancy_partnership_notes",
@@ -43,6 +49,61 @@ object StudyResourceCatalog {
                 subjectName = "Accountancy",
                 category = StudyResourceCategory.NOTES,
                 boardId = "mp_board"
+            )
+        )
+
+        addAll(
+            listOf(
+                StudyResourceDocument(
+                    id = "partnership_basics_handwritten_notes",
+                    title = "Partnership Basics — Semi-Cursive Handwritten Notes",
+                    subjectId = "accountancy",
+                    subjectName = "Accountancy",
+                    category = StudyResourceCategory.NOTES,
+                    boardId = "mp_board",
+                    assetPath = "$ACCOUNTANCY_ASSET_DIR/01_Partnership_Basics_Semi_Cursive_Notes.pdf",
+                    fileName = "COMMERZO_Partnership_Basics_Handwritten_Notes.pdf"
+                ),
+                StudyResourceDocument(
+                    id = "partnership_basics_mind_map",
+                    title = "Partnership Basics — Mind Map",
+                    subjectId = "accountancy",
+                    subjectName = "Accountancy",
+                    category = StudyResourceCategory.MIND_MAPS,
+                    boardId = "mp_board",
+                    assetPath = "$ACCOUNTANCY_ASSET_DIR/02_Partnership_Basics_Mind_Map.pdf",
+                    fileName = "COMMERZO_Partnership_Basics_Mind_Map.pdf"
+                ),
+                StudyResourceDocument(
+                    id = "partnership_basics_formula_rules",
+                    title = "Partnership Basics — Formula & Rules Sheet",
+                    subjectId = "accountancy",
+                    subjectName = "Accountancy",
+                    category = StudyResourceCategory.NOTES,
+                    boardId = "mp_board",
+                    assetPath = "$ACCOUNTANCY_ASSET_DIR/03_Partnership_Basics_Formula_and_Rules_Sheet.pdf",
+                    fileName = "COMMERZO_Partnership_Basics_Formula_Rules.pdf"
+                ),
+                StudyResourceDocument(
+                    id = "partnership_basics_important_questions",
+                    title = "Partnership Basics — Important Questions & Practice",
+                    subjectId = "accountancy",
+                    subjectName = "Accountancy",
+                    category = StudyResourceCategory.PRACTICE,
+                    boardId = "mp_board",
+                    assetPath = "$ACCOUNTANCY_ASSET_DIR/04_Partnership_Basics_Important_Questions_Practice.pdf",
+                    fileName = "COMMERZO_Partnership_Basics_Important_Questions.pdf"
+                ),
+                StudyResourceDocument(
+                    id = "partnership_basics_presentation",
+                    title = "Partnership Basics — Chapter Presentation",
+                    subjectId = "accountancy",
+                    subjectName = "Accountancy",
+                    category = StudyResourceCategory.NOTES,
+                    boardId = "mp_board",
+                    assetPath = "$ACCOUNTANCY_ASSET_DIR/05_Partnership_Basics_Chapter_Presentation.pptx",
+                    fileName = "COMMERZO_Partnership_Basics_Presentation.pptx"
+                )
             )
         )
 
