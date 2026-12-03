@@ -46,6 +46,7 @@ fun StudyResourcesScreen(onBack: () -> Unit) {
     var boardMenu by remember { mutableStateOf(false) }
     var subjectMenu by remember { mutableStateOf(false) }
     var pendingPdf by remember { mutableStateOf<ByteArray?>(null) }
+    var pendingAssetPath by remember { mutableStateOf<String?>(null) }
 
     val subjects = listOf(
         "accountancy" to "Accountancy",
@@ -92,6 +93,36 @@ fun StudyResourcesScreen(onBack: () -> Unit) {
         } else {
             pendingPdf = null
         }
+    }
+
+    val assetSaveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("*/*")
+    ) { uri ->
+        val assetPath = pendingAssetPath
+
+        if (uri != null && assetPath != null) {
+            try {
+                context.assets.open(assetPath).use { input ->
+                    context.contentResolver.openOutputStream(uri)?.use { output ->
+                        input.copyTo(output)
+                    } ?: error("Unable to open the selected destination.")
+                }
+
+                Toast.makeText(
+                    context,
+                    "Resource saved successfully. Open it using a compatible app.",
+                    Toast.LENGTH_LONG
+                ).show()
+            } catch (exception: Exception) {
+                Toast.makeText(
+                    context,
+                    "Resource save failed: ${exception.localizedMessage}",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+
+        pendingAssetPath = null
     }
 
     val documents = StudyResourceCatalog.getDocuments(
@@ -481,9 +512,7 @@ fun StudyResourcesScreen(onBack: () -> Unit) {
                                                     "COMMERZO_${selectedBoard}_${selectedSubject}_Marking_Scheme_2026-27.pdf"
 
                                                 pdfSaveLauncher.launch(fileName)
-                                            } catch (
-                                                exception: Exception
-                                            ) {
+                                            } catch (exception: Exception) {
                                                 pendingPdf = null
                                                 Toast.makeText(
                                                     context,
@@ -496,9 +525,40 @@ fun StudyResourcesScreen(onBack: () -> Unit) {
                                     ) {
                                         Text("Generate & Save PDF")
                                     }
+                                } else if (document.assetPath != null) {
 
                                     Text(
-                                        "PDF includes COMMERZO branding, watermark, academic year and verification details.",
+                                        "This resource is bundled inside the COMMERZO app.",
+                                        style =
+                                            MaterialTheme.typography.bodyMedium
+                                    )
+
+                                    Text(
+                                        "File: ${document.fileName ?: "Study resource"}",
+                                        style =
+                                            MaterialTheme.typography.bodySmall,
+                                        color =
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+
+                                    Button(
+                                        onClick = {
+                                            val fileName =
+                                                document.fileName
+                                                    ?: "COMMERZO_Study_Resource"
+
+                                            pendingAssetPath =
+                                                document.assetPath
+
+                                            assetSaveLauncher.launch(fileName)
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Save to device")
+                                    }
+
+                                    Text(
+                                        "After saving, open the file from your device using a compatible PDF or presentation viewer.",
                                         style =
                                             MaterialTheme.typography.bodySmall,
                                         color =
