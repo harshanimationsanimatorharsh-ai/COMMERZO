@@ -9,7 +9,8 @@ enum class StudyResourceCategory {
     PRACTICE,
     MOCK_TEST,
     MIND_MAPS,
-    IMPORTANT_TOPICS
+    IMPORTANT_TOPICS,
+    MARKING_SCHEME
 }
 
 data class StudyResourceDocument(
@@ -101,6 +102,17 @@ object StudyResourceCatalog {
                     boardId = "mp_board"
                 )
             )
+
+            add(
+                StudyResourceDocument(
+                    id = "${id}_marking_scheme_2027",
+                    title = "$name — Marking Scheme 2026-27",
+                    subjectId = id,
+                    subjectName = name,
+                    category = StudyResourceCategory.MARKING_SCHEME,
+                    boardId = "mp_board"
+                )
+            )
         }
     }
 
@@ -127,6 +139,9 @@ object StudyResourceCatalog {
 
                     StudyResourceCategory.IMPORTANT_TOPICS ->
                         StudyResourceCategory.IMPORTANT_TOPICS
+
+                    StudyResourceCategory.MARKING_SCHEME ->
+                        StudyResourceCategory.MARKING_SCHEME
                 },
                 boardId = "cbse"
             )
