@@ -7,7 +7,9 @@ enum class StudyResourceCategory {
     SAMPLE_PAPER,
     PREVIOUS_YEAR_PAPER,
     PRACTICE,
-    MOCK_TEST
+    MOCK_TEST,
+    MIND_MAPS,
+    IMPORTANT_TOPICS
 }
 
 data class StudyResourceDocument(
@@ -22,75 +24,88 @@ data class StudyResourceDocument(
 
 object StudyResourceCatalog {
 
-    private val sourceDocuments = listOf(
-
-        StudyResourceDocument(
-            id = "accountancy_partnership_notes",
-            title = "Partnership Notes",
-            subjectId = "accountancy",
-            subjectName = "Accountancy",
-            category = StudyResourceCategory.NOTES,
-            boardId = "mp_board"
-        ),
-
-        StudyResourceDocument(
-            id = "hindi_model_2027",
-            title = "Hindi Model Paper 2027",
-            subjectId = "hindi",
-            subjectName = "Hindi",
-            category = StudyResourceCategory.MODEL_PAPER,
-            boardId = "mp_board"
-        ),
-
-        StudyResourceDocument(
-            id = "english_model_2027",
-            title = "English Model Paper 2027",
-            subjectId = "english",
-            subjectName = "English",
-            category = StudyResourceCategory.MODEL_PAPER,
-            boardId = "mp_board"
-        ),
-
-        StudyResourceDocument(
-            id = "maths_model_2027",
-            title = "Higher Mathematics Model Paper 2027",
-            subjectId = "mathematics",
-            subjectName = "Mathematics",
-            category = StudyResourceCategory.MODEL_PAPER,
-            boardId = "mp_board"
-        ),
-
-        StudyResourceDocument(
-            id = "bst_model_2027",
-            title = "Business Studies Model Paper 2027",
-            subjectId = "business_studies",
-            subjectName = "Business Studies",
-            category = StudyResourceCategory.MODEL_PAPER,
-            boardId = "mp_board"
-        ),
-
-        StudyResourceDocument(
-            id = "accountancy_sample",
-            title = "Accountancy Sample Paper",
-            subjectId = "accountancy",
-            subjectName = "Accountancy",
-            category = StudyResourceCategory.SAMPLE_PAPER,
-            boardId = "mp_board"
-        ),
-
-        StudyResourceDocument(
-            id = "economics_sample",
-            title = "Economics Sample Paper",
-            subjectId = "economics",
-            subjectName = "Economics",
-            category = StudyResourceCategory.SAMPLE_PAPER,
-            boardId = "mp_board"
-        )
+    private val subjects = listOf(
+        "accountancy" to "Accountancy",
+        "business_studies" to "Business Studies",
+        "economics" to "Economics",
+        "mathematics" to "Mathematics",
+        "english" to "English",
+        "hindi" to "Hindi"
     )
+
+    private val sourceDocuments = buildList {
+        add(
+            StudyResourceDocument(
+                id = "accountancy_partnership_notes",
+                title = "Partnership Notes",
+                subjectId = "accountancy",
+                subjectName = "Accountancy",
+                category = StudyResourceCategory.NOTES,
+                boardId = "mp_board"
+            )
+        )
+
+        addAll(
+            listOf(
+                "hindi" to "Hindi",
+                "english" to "English",
+                "mathematics" to "Higher Mathematics",
+                "business_studies" to "Business Studies"
+            ).map { (id, name) ->
+                StudyResourceDocument(
+                    id = "${id}_model_2027",
+                    title = "$name Model Paper 2027",
+                    subjectId = id,
+                    subjectName = name,
+                    category = StudyResourceCategory.MODEL_PAPER,
+                    boardId = "mp_board"
+                )
+            }
+        )
+
+        addAll(
+            listOf(
+                "accountancy" to "Accountancy",
+                "economics" to "Economics"
+            ).map { (id, name) ->
+                StudyResourceDocument(
+                    id = "${id}_sample",
+                    title = "$name Sample Paper",
+                    subjectId = id,
+                    subjectName = name,
+                    category = StudyResourceCategory.SAMPLE_PAPER,
+                    boardId = "mp_board"
+                )
+            }
+        )
+
+        subjects.forEach { (id, name) ->
+            add(
+                StudyResourceDocument(
+                    id = "${id}_class12_mind_maps",
+                    title = "$name — Complete Syllabus Mind Maps",
+                    subjectId = id,
+                    subjectName = name,
+                    category = StudyResourceCategory.MIND_MAPS,
+                    boardId = "mp_board"
+                )
+            )
+
+            add(
+                StudyResourceDocument(
+                    id = "${id}_class12_important_topics",
+                    title = "$name — Important Topics & Concepts",
+                    subjectId = id,
+                    subjectName = name,
+                    category = StudyResourceCategory.IMPORTANT_TOPICS,
+                    boardId = "mp_board"
+                )
+            )
+        }
+    }
 
     val documents: List<StudyResourceDocument> =
         sourceDocuments + sourceDocuments.map { document ->
-
             document.copy(
                 category = when (document.category) {
                     StudyResourceCategory.NOTES ->
@@ -106,6 +121,12 @@ object StudyResourceCatalog {
 
                     StudyResourceCategory.MOCK_TEST ->
                         StudyResourceCategory.MOCK_TEST
+
+                    StudyResourceCategory.MIND_MAPS ->
+                        StudyResourceCategory.MIND_MAPS
+
+                    StudyResourceCategory.IMPORTANT_TOPICS ->
+                        StudyResourceCategory.IMPORTANT_TOPICS
                 },
                 boardId = "cbse"
             )
@@ -116,7 +137,6 @@ object StudyResourceCatalog {
         classId: String,
         subjectId: String? = null
     ): List<StudyResourceDocument> {
-
         return documents.filter { document ->
             document.boardId == boardId &&
                 document.classId == classId &&
